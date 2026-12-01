@@ -770,7 +770,14 @@ ${skills.map((s) => `- ${s.name} (${s.category})`).join('\n')}
 
 PENDIDIKAN
 ------------------------------------------------------------
-${education.map((e) => `- ${e.institution} — ${e.degree} (${e.period})`).join('\n')}
+${education
+  .map(
+    (e) =>
+      `- [${e.level || 'Pendidikan'}] ${e.institution}${e.degree ? ` — ${e.degree}` : ''} (${
+        e.period
+      })`
+  )
+  .join('\n')}
 
 PROYEK UNGGULAN
 ------------------------------------------------------------
@@ -1533,61 +1540,86 @@ ${projects
                 </div>
 
                 <div className="relative pl-6 sm:pl-8 border-l-2 border-blue-500/30 space-y-8">
-                  {education.map((edu, idx) => (
-                    <div key={edu.id} className="relative">
-                      <div className="absolute -left-[33px] sm:-left-[41px] top-6 w-4 h-4 rounded-full bg-gradient-to-r from-blue-500 to-purple-500 ring-4 ring-[#06080F]" />
-
-                      <InteractiveCard isDark={isDark} className="p-6 sm:p-8">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                          <div className="inline-flex items-center gap-2 text-xs font-mono text-blue-400 bg-blue-500/10 border border-blue-500/20 px-3 py-1 rounded-full self-start">
-                            <Calendar className="w-3.5 h-3.5" />
-                            <span>{edu.period}</span>
-                          </div>
-                          <span
-                            className={`inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1 rounded-full self-start ${
-                              idx === 0
-                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                : isDark
-                                ? 'bg-slate-800 text-slate-400'
-                                : 'bg-slate-100 text-slate-600'
-                            }`}
-                          >
-                            <Award className="w-3.5 h-3.5" />
-                            <span>{edu.status}</span>
-                          </span>
-                        </div>
-
-                        <h3 className="text-xl sm:text-2xl font-bold">{edu.institution}</h3>
-                        <div className="text-sm sm:text-base font-semibold text-purple-400 mt-1">
-                          {edu.degree} •{' '}
-                          <span className="text-slate-400 font-normal">{edu.location}</span>
-                        </div>
-
-                        <p
-                          className={`text-sm sm:text-base leading-relaxed mt-3 ${
-                            isDark ? 'text-slate-400' : 'text-slate-600'
+                  {education.map((edu) => {
+                    const isActiveEdu = edu.status.toLowerCase().includes('aktif');
+                    return (
+                      <div key={edu.id} className="relative">
+                        <div
+                          className={`absolute -left-[33px] sm:-left-[41px] top-6 w-4 h-4 rounded-full bg-gradient-to-r from-blue-500 to-purple-500 ring-4 ${
+                            isDark ? 'ring-[#06080F]' : 'ring-slate-50'
                           }`}
-                        >
-                          {edu.description}
-                        </p>
+                        />
 
-                        <div className="flex flex-wrap gap-2 mt-5 pt-4 border-t border-slate-800/50">
-                          {edu.courses.map((course) => (
+                        <InteractiveCard isDark={isDark} className="p-6 sm:p-8">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-purple-400 bg-purple-500/10 border border-purple-500/20 px-3 py-1 rounded-full">
+                                <GraduationCap className="w-3.5 h-3.5" />
+                                <span>{edu.level || 'Perguruan Tinggi'}</span>
+                              </span>
+                              <div className="inline-flex items-center gap-2 text-xs font-mono text-blue-400 bg-blue-500/10 border border-blue-500/20 px-3 py-1 rounded-full">
+                                <Calendar className="w-3.5 h-3.5" />
+                                <span>{edu.period}</span>
+                              </div>
+                            </div>
                             <span
-                              key={course}
-                              className={`px-3 py-1 rounded-lg text-xs font-mono border ${
-                                isDark
-                                  ? 'bg-slate-900/80 border-slate-800 text-slate-300'
-                                  : 'bg-slate-50 border-slate-200 text-slate-700'
+                              className={`inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1 rounded-full self-start ${
+                                isActiveEdu
+                                  ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                                  : isDark
+                                  ? 'bg-slate-800 text-slate-400'
+                                  : 'bg-slate-100 text-slate-600'
                               }`}
                             >
-                              {course}
+                              <Award className="w-3.5 h-3.5" />
+                              <span>{edu.status}</span>
                             </span>
-                          ))}
-                        </div>
-                      </InteractiveCard>
-                    </div>
-                  ))}
+                          </div>
+
+                          <h3 className="text-xl sm:text-2xl font-bold">{edu.institution}</h3>
+                          <div className="text-sm sm:text-base font-semibold text-purple-400 mt-1">
+                            {edu.degree ? (
+                              <>
+                                {edu.degree} •{' '}
+                                <span className="text-slate-400 font-normal">{edu.location}</span>
+                              </>
+                            ) : (
+                              <span className="text-slate-400 font-normal">{edu.location}</span>
+                            )}
+                          </div>
+
+                          <p
+                            className={`text-sm sm:text-base leading-relaxed mt-3 ${
+                              isDark ? 'text-slate-400' : 'text-slate-600'
+                            }`}
+                          >
+                            {edu.description}
+                          </p>
+
+                          {edu.courses.length > 0 && (
+                            <div
+                              className={`flex flex-wrap gap-2 mt-5 pt-4 border-t ${
+                                isDark ? 'border-slate-800/50' : 'border-slate-200'
+                              }`}
+                            >
+                              {edu.courses.map((course) => (
+                                <span
+                                  key={course}
+                                  className={`px-3 py-1 rounded-lg text-xs font-mono border ${
+                                    isDark
+                                      ? 'bg-slate-900/80 border-slate-800 text-slate-300'
+                                      : 'bg-slate-50 border-slate-200 text-slate-700'
+                                  }`}
+                                >
+                                  {course}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </InteractiveCard>
+                      </div>
+                    );
+                  })}
                 </div>
               </RevealOnScroll>
             </section>

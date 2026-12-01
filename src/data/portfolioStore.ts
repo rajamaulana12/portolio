@@ -66,8 +66,18 @@ export interface ProjectItem {
   };
 }
 
+export type EducationLevel = 'Perguruan Tinggi' | 'SMA / SMK' | 'SMP' | 'SD';
+
+export const EDUCATION_LEVELS: EducationLevel[] = [
+  'SD',
+  'SMP',
+  'SMA / SMK',
+  'Perguruan Tinggi'
+];
+
 export interface EducationItem {
   id: string;
+  level: EducationLevel;
   period: string;
   institution: string;
   degree: string;
@@ -369,6 +379,7 @@ export const DEFAULT_PORTFOLIO_DATA: PortfolioData = {
   education: [
     {
       id: 'politeknik-aceh',
+      level: 'Perguruan Tinggi',
       period: '2024 — Sekarang',
       institution: 'Politeknik Aceh',
       degree: 'Program Studi Teknologi Informasi',
@@ -386,20 +397,109 @@ export const DEFAULT_PORTFOLIO_DATA: PortfolioData = {
     },
     {
       id: 'sma-smk',
+      level: 'SMA / SMK',
       period: '2021 — 2024',
-      institution: 'Pendidikan Menengah Atas / Kejuruan',
+      institution: 'SMA / SMK di Banda Aceh',
       degree: 'Jurusan Ilmu Pengetahuan & Teknologi',
-      location: 'Aceh, Indonesia',
+      location: 'Banda Aceh, Indonesia',
       status: 'Lulus',
       description:
         'Membangun dasar logika matematika, pengenalan jaringan komputer, serta mulai mempelajari dasar-dasar pembuatan halaman web dan pemrograman terstruktur.',
       courses: ['Logika & Algoritma Dasar', 'Dasar HTML & CSS', 'Matematika Komputasi']
+    },
+    {
+      id: 'smp',
+      level: 'SMP',
+      period: '2018 — 2021',
+      institution: 'SMP Negeri di Banda Aceh',
+      degree: 'Pendidikan Menengah Pertama',
+      location: 'Banda Aceh, Indonesia',
+      status: 'Lulus',
+      description:
+        'Menyelesaikan pendidikan menengah pertama dengan ketertarikan awal pada bidang teknologi komputer, matematika, dan ekstrakurikuler sains.',
+      courses: ['Teknologi Informasi & Komunikasi', 'Matematika', 'Ilmu Pengetahuan Alam']
+    },
+    {
+      id: 'sd',
+      level: 'SD',
+      period: '2012 — 2018',
+      institution: 'SD Negeri di Banda Aceh',
+      degree: 'Pendidikan Sekolah Dasar',
+      location: 'Banda Aceh, Indonesia',
+      status: 'Lulus',
+      description:
+        'Menempuh pendidikan dasar untuk membangun fondasi literasi, numerasi, kedisiplinan belajar, serta rasa ingin tahu terhadap teknologi.',
+      courses: ['Matematika Dasar', 'Bahasa Indonesia', 'Sains Dasar']
     }
   ]
 };
 
 const STORAGE_KEY = 'radja_portfolio_cms_v1';
 const LEGACY_AVATAR_KEY = 'radja_portfolio_avatar';
+
+function inferEducationLevel(item: Partial<EducationItem>): EducationLevel {
+  if (
+    item.level === 'Perguruan Tinggi' ||
+    item.level === 'SMA / SMK' ||
+    item.level === 'SMP' ||
+    item.level === 'SD'
+  ) {
+    return item.level;
+  }
+  const text = `${item.id || ''} ${item.institution || ''} ${item.degree || ''}`.toLowerCase();
+  if (text.includes('sd ') || text.startsWith('sd') || text.includes('sekolah dasar')) {
+    return 'SD';
+  }
+  if (text.includes('smp') || text.includes('mts') || text.includes('menengah pertama')) {
+    return 'SMP';
+  }
+  if (
+    text.includes('sma') ||
+    text.includes('smk') ||
+    text.includes('menengah atas') ||
+    text.includes('kejuruan')
+  ) {
+    return 'SMA / SMK';
+  }
+  return 'Perguruan Tinggi';
+}
+
+function normalizeEducationList(rawEducation: unknown): EducationItem[] {
+  if (!Array.isArray(rawEducation)) {
+    return DEFAULT_PORTFOLIO_DATA.education;
+  }
+
+  const normalized = rawEducation.map((item) => {
+    const partial = (item || {}) as Partial<EducationItem>;
+    return {
+      id: partial.id || `edu-${Date.now()}`,
+      level: inferEducationLevel(partial),
+      period: partial.period || '',
+      institution: partial.institution || '',
+      degree: partial.degree || '',
+      location: partial.location || 'Indonesia',
+      status: partial.status || 'Lulus',
+      description: partial.description || '',
+      courses: Array.isArray(partial.courses) ? partial.courses : []
+    };
+  });
+
+  // Seamless upgrade for legacy 2-item storage (before SD & SMP were added)
+  const isLegacyTwoItemDefault =
+    rawEducation.length === 2 &&
+    rawEducation.every((item) => !(item as Partial<EducationItem>)?.level) &&
+    normalized[0]?.id === 'politeknik-aceh' &&
+    normalized[1]?.id === 'sma-smk';
+
+  if (isLegacyTwoItemDefault) {
+    return [
+      ...normalized,
+      ...DEFAULT_PORTFOLIO_DATA.education.filter((e) => e.id === 'smp' || e.id === 'sd')
+    ];
+  }
+
+  return normalized;
+}
 
 export function loadPortfolioData(): PortfolioData {
   try {
@@ -410,9 +510,7 @@ export function loadPortfolioData(): PortfolioData {
         profile: { ...DEFAULT_PORTFOLIO_DATA.profile, ...parsed.profile },
         skills: Array.isArray(parsed.skills) ? parsed.skills : DEFAULT_PORTFOLIO_DATA.skills,
         projects: Array.isArray(parsed.projects) ? parsed.projects : DEFAULT_PORTFOLIO_DATA.projects,
-        education: Array.isArray(parsed.education)
-          ? parsed.education
-          : DEFAULT_PORTFOLIO_DATA.education
+        education: normalizeEducationList(parsed.education)
       };
     }
 

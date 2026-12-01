@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   Camera,
   Code2,
   FolderGit2,
@@ -16,11 +18,13 @@ import {
   X
 } from 'lucide-react';
 import {
+  EDUCATION_LEVELS,
   PROJECT_ICON_MAP,
   PROJECT_STYLE_PRESETS,
   SKILL_COLOR_PRESETS,
   SKILL_ICON_MAP,
   type EducationItem,
+  type EducationLevel,
   type PortfolioData,
   type ProfileData,
   type ProjectIconKey,
@@ -290,6 +294,7 @@ export default function AdminPage({
   // STATE TAB EDUCATION
   // ==========================================================================
   const [editingEduId, setEditingEduId] = useState<string | null>(null);
+  const [eduLevel, setEduLevel] = useState<EducationLevel>('Perguruan Tinggi');
   const [eduPeriod, setEduPeriod] = useState('');
   const [eduInstitution, setEduInstitution] = useState('');
   const [eduDegree, setEduDegree] = useState('');
@@ -300,6 +305,7 @@ export default function AdminPage({
 
   const resetEduForm = () => {
     setEditingEduId(null);
+    setEduLevel('Perguruan Tinggi');
     setEduPeriod('');
     setEduInstitution('');
     setEduDegree('');
@@ -311,6 +317,7 @@ export default function AdminPage({
 
   const startEditEdu = (edu: EducationItem) => {
     setEditingEduId(edu.id);
+    setEduLevel(edu.level || 'Perguruan Tinggi');
     setEduPeriod(edu.period);
     setEduInstitution(edu.institution);
     setEduDegree(edu.degree);
@@ -320,10 +327,17 @@ export default function AdminPage({
     setEduCoursesInput(edu.courses.join(', '));
   };
 
+  const handleEduLevelChange = (nextLevel: EducationLevel) => {
+    setEduLevel(nextLevel);
+    if (!editingEduId && (eduStatus === 'Mahasiswa Aktif' || eduStatus === 'Lulus')) {
+      setEduStatus(nextLevel === 'Perguruan Tinggi' ? 'Mahasiswa Aktif' : 'Lulus');
+    }
+  };
+
   const handleSubmitEdu = (e: FormEvent) => {
     e.preventDefault();
-    if (!eduInstitution.trim() || !eduDegree.trim()) {
-      onToast('Data belum lengkap', 'Institusi dan jurusan wajib diisi.');
+    if (!eduInstitution.trim()) {
+      onToast('Data belum lengkap', 'Nama sekolah / institusi wajib diisi.');
       return;
     }
 
@@ -334,13 +348,14 @@ export default function AdminPage({
 
     const newEdu: EducationItem = {
       id: editingEduId || `edu-${Date.now()}`,
+      level: eduLevel,
       period: eduPeriod.trim() || '2024 — Sekarang',
       institution: eduInstitution.trim(),
       degree: eduDegree.trim(),
       location: eduLocation.trim() || 'Indonesia',
-      status: eduStatus.trim() || 'Aktif',
-      description: eduDesc.trim() || 'Menempuh pendidikan dan mendalami bidang teknologi.',
-      courses: courses.length > 0 ? courses : ['Teknologi Informasi']
+      status: eduStatus.trim() || (eduLevel === 'Perguruan Tinggi' ? 'Mahasiswa Aktif' : 'Lulus'),
+      description: eduDesc.trim() || `Menempuh pendidikan jenjang ${eduLevel}.`,
+      courses
     };
 
     const nextEdu = editingEduId
@@ -358,6 +373,15 @@ export default function AdminPage({
     const nextEdu = data.education.filter((item) => item.id !== id);
     onSave({ ...data, education: nextEdu }, 'Riwayat pendidikan dihapus.');
     if (editingEduId === id) resetEduForm();
+  };
+
+  const handleMoveEdu = (index: number, direction: -1 | 1) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= data.education.length) return;
+    const nextEdu = [...data.education];
+    const [moved] = nextEdu.splice(index, 1);
+    nextEdu.splice(targetIndex, 0, moved);
+    onSave({ ...data, education: nextEdu }, 'Urutan riwayat pendidikan diperbarui.');
   };
 
   // Shared Styling Helpers
@@ -1159,12 +1183,27 @@ export default function AdminPage({
                 )}
               </div>
 
+              <div>
+                <label className={labelCls}>Jenjang Pendidikan</label>
+                <select
+                  className={inputCls}
+                  value={eduLevel}
+                  onChange={(e) => handleEduLevelChange(e.target.value as EducationLevel)}
+                >
+                  {EDUCATION_LEVELS.map((level) => (
+                    <option key={level} value={level}>
+                      {level}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className={labelCls}>Periode</label>
+                  <label className={labelCls}>Periode / Tahun</label>
                   <input
                     type="text"
-                    placeholder="2024 — Sekarang"
+                    placeholder="Contoh: 2012 — 2018"
                     className={inputCls}
                     value={eduPeriod}
                     onChange={(e) => setEduPeriod(e.target.value)}
@@ -1174,7 +1213,7 @@ export default function AdminPage({
                   <label className={labelCls}>Status</label>
                   <input
                     type="text"
-                    placeholder="Mahasiswa Aktif / Lulus"
+                    placeholder="Lulus / Mahasiswa Aktif"
                     className={inputCls}
                     value={eduStatus}
                     onChange={(e) => setEduStatus(e.target.value)}
@@ -1183,10 +1222,10 @@ export default function AdminPage({
               </div>
 
               <div>
-                <label className={labelCls}>Nama Institusi</label>
+                <label className={labelCls}>Nama Sekolah / Perguruan Tinggi</label>
                 <input
                   type="text"
-                  placeholder="Contoh: Politeknik Aceh"
+                  placeholder="Contoh: SDN 1 Banda Aceh / Politeknik Aceh"
                   className={inputCls}
                   value={eduInstitution}
                   onChange={(e) => setEduInstitution(e.target.value)}
@@ -1195,10 +1234,10 @@ export default function AdminPage({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className={labelCls}>Program Studi / Jurusan</label>
+                  <label className={labelCls}>Jurusan / Keterangan (Opsional)</label>
                   <input
                     type="text"
-                    placeholder="Teknologi Informasi"
+                    placeholder="Prodi TI / IPA / Sekolah Dasar"
                     className={inputCls}
                     value={eduDegree}
                     onChange={(e) => setEduDegree(e.target.value)}
@@ -1220,7 +1259,7 @@ export default function AdminPage({
                 <label className={labelCls}>Deskripsi</label>
                 <textarea
                   rows={3}
-                  placeholder="Fokus studi dan capaian akademik..."
+                  placeholder="Ceritakan fokus belajar, kegiatan, atau prestasi..."
                   className={inputCls}
                   value={eduDesc}
                   onChange={(e) => setEduDesc(e.target.value)}
@@ -1228,10 +1267,10 @@ export default function AdminPage({
               </div>
 
               <div>
-                <label className={labelCls}>Mata Kuliah / Materi (pisahkan koma)</label>
+                <label className={labelCls}>Mata Pelajaran / Kuliah (Opsional, pisahkan koma)</label>
                 <input
                   type="text"
-                  placeholder="Pemrograman Web, Basis Data, Java"
+                  placeholder="Matematika, Pemrograman Web, Basis Data"
                   className={inputCls}
                   value={eduCoursesInput}
                   onChange={(e) => setEduCoursesInput(e.target.value)}
@@ -1248,11 +1287,16 @@ export default function AdminPage({
             </form>
 
             <div className={`lg:col-span-7 ${cardCls} space-y-4`}>
-              <h2 className="text-lg font-bold">
-                Riwayat Pendidikan ({data.education.length})
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-bold">
+                  Riwayat Pendidikan ({data.education.length})
+                </h2>
+                <span className="text-xs text-slate-400">
+                  Gunakan panah atas/bawah untuk mengatur urutan tampilan
+                </span>
+              </div>
               <div className="space-y-3">
-                {data.education.map((edu) => (
+                {data.education.map((edu, index) => (
                   <div
                     key={edu.id}
                     className={`p-4 rounded-xl border flex items-start justify-between gap-4 ${
@@ -1260,12 +1304,17 @@ export default function AdminPage({
                     }`}
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-mono text-blue-400">
-                        {edu.period} · {edu.status}
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <span className="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-400 border border-purple-500/25">
+                          {edu.level || 'Perguruan Tinggi'}
+                        </span>
+                        <span className="text-xs font-mono text-blue-400">
+                          {edu.period} · {edu.status}
+                        </span>
                       </div>
                       <div className="font-bold text-sm mt-0.5">{edu.institution}</div>
                       <div className="text-xs text-purple-400">
-                        {edu.degree} ({edu.location})
+                        {edu.degree ? `${edu.degree} (${edu.location})` : edu.location}
                       </div>
                       <p className="text-xs text-slate-400 mt-1.5 line-clamp-2">
                         {edu.description}
@@ -1273,6 +1322,26 @@ export default function AdminPage({
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleMoveEdu(index, -1)}
+                        disabled={index === 0}
+                        title="Pindah ke atas"
+                        aria-label={`Pindah ${edu.institution} ke atas`}
+                        className="p-2 rounded-lg border border-slate-700/60 hover:border-blue-500 text-slate-300 hover:text-blue-400 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <ArrowUp className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMoveEdu(index, 1)}
+                        disabled={index === data.education.length - 1}
+                        title="Pindah ke bawah"
+                        aria-label={`Pindah ${edu.institution} ke bawah`}
+                        className="p-2 rounded-lg border border-slate-700/60 hover:border-blue-500 text-slate-300 hover:text-blue-400 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <ArrowDown className="w-4 h-4" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => startEditEdu(edu)}
