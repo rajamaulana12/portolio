@@ -540,7 +540,45 @@ export const UI_TEXT = {
         localBannerTitle: 'Data Perubahan Lokal Ditemukan di Browser Ini',
         localBannerDesc:
           'Anda sebelumnya sudah mengubah data atau foto secara lokal di browser ini, namun belum tersimpan di Cloud sehingga belum muncul di HP. Klik tombol di samping untuk menyinkronkannya ke Cloud sekarang.',
-        syncLocalBtn: 'Sinkronkan ke Cloud Sekarang'
+        syncLocalBtn: 'Sinkronkan ke Cloud Sekarang',
+        stepOneBadge: 'Langkah 1 dari 2 · Username & Password',
+        setupTitle: 'Atur Akun Admin Pertama',
+        setupSubtitle:
+          'Belum ada username dan password admin yang tersimpan. Buat username dan password Anda sekarang untuk mengunci halaman admin.',
+        loginTitle: 'Login Halaman Admin',
+        loginSubtitle:
+          'Masukkan username dan password admin untuk membuka akses panel pengelolaan website.',
+        usernameLabel: 'Username Admin',
+        usernamePlaceholder: 'Contoh: radjamaulana',
+        passwordLabel: 'Password',
+        passwordPlaceholder: 'Minimal 6 karakter',
+        confirmPasswordLabel: 'Konfirmasi Password',
+        confirmPasswordPlaceholder: 'Ulangi password yang sama',
+        setupSubmitBtn: 'Simpan & Masuk ke Admin',
+        loginSubmitBtn: 'Masuk ke Admin',
+        showPassAria: 'Tampilkan password',
+        hidePassAria: 'Sembunyikan password',
+        setupUsernameErr: 'Username minimal 3 karakter (huruf, angka, titik, garis bawah, atau strip).',
+        setupPasswordErr: 'Password minimal 6 karakter.',
+        setupMismatchErr: 'Konfirmasi password tidak cocok.',
+        loginFailedTitle: 'Login Gagal',
+        stepTwoBadge: 'Langkah 2 dari 2 · Sinkronisasi Cloud',
+        stepTwoTitle: 'Verifikasi Akun Google Pemilik',
+        stepTwoSubtitle:
+          'Username & password terverifikasi. Selanjutnya hubungkan akun Google pemilik agar data dapat tersimpan aman ke Cloud dan tampil di HP.',
+        lockGateBtn: 'Kunci & Keluar Sesi Username',
+        securityCardTitle: 'Keamanan Akun Admin (Username & Password)',
+        securityCardDesc:
+          'Ubah username dan password yang digunakan saat membuka halaman /admin.',
+        managedByEnvNote:
+          'Username dan password admin saat ini dikelola melalui pengaturan Secrets/Environment server.',
+        currentUserLabel: 'Username aktif saat ini',
+        currentPasswordLabel: 'Password Saat Ini',
+        newUsernameLabel: 'Username Baru',
+        newPasswordLabel: 'Password Baru',
+        confirmNewPasswordLabel: 'Konfirmasi Password Baru',
+        changeCredentialsBtn: 'Perbarui Username & Password',
+        credentialsUpdatedTitle: 'Username & password berhasil diperbarui!'
       },
       tabs: {
         profile: 'Profil & Foto',
@@ -913,7 +951,45 @@ export const UI_TEXT = {
         localBannerTitle: 'Unsynced Local Browser Changes Detected',
         localBannerDesc:
           'You previously edited data or uploaded a photo locally in this browser, so it does not appear on mobile yet. Click the button to sync it to the Cloud now.',
-        syncLocalBtn: 'Sync Local Data to Cloud'
+        syncLocalBtn: 'Sync Local Data to Cloud',
+        stepOneBadge: 'Step 1 of 2 · Username & Password',
+        setupTitle: 'Set Up First Admin Account',
+        setupSubtitle:
+          'No admin username and password have been configured yet. Create your username and password now to lock the admin page.',
+        loginTitle: 'Admin Login',
+        loginSubtitle:
+          'Enter your admin username and password to unlock the portfolio management panel.',
+        usernameLabel: 'Admin Username',
+        usernamePlaceholder: 'Example: radjamaulana',
+        passwordLabel: 'Password',
+        passwordPlaceholder: 'Minimum 6 characters',
+        confirmPasswordLabel: 'Confirm Password',
+        confirmPasswordPlaceholder: 'Re-enter the same password',
+        setupSubmitBtn: 'Save & Unlock Admin',
+        loginSubmitBtn: 'Sign In to Admin',
+        showPassAria: 'Show password',
+        hidePassAria: 'Hide password',
+        setupUsernameErr: 'Username must be at least 3 characters (letters, numbers, ., _, or -).',
+        setupPasswordErr: 'Password must be at least 6 characters.',
+        setupMismatchErr: 'Password confirmation does not match.',
+        loginFailedTitle: 'Sign-In Failed',
+        stepTwoBadge: 'Step 2 of 2 · Cloud Sync Verification',
+        stepTwoTitle: 'Verify Owner Google Account',
+        stepTwoSubtitle:
+          'Username & password verified. Next, connect the owner Google account so edits save securely to the Cloud and sync to mobile.',
+        lockGateBtn: 'Lock & Sign Out Username Session',
+        securityCardTitle: 'Admin Account Security (Username & Password)',
+        securityCardDesc:
+          'Update the username and password required when opening the /admin page.',
+        managedByEnvNote:
+          'Admin username and password are currently managed via server Secrets/Environment configuration.',
+        currentUserLabel: 'Active username',
+        currentPasswordLabel: 'Current Password',
+        newUsernameLabel: 'New Username',
+        newPasswordLabel: 'New Password',
+        confirmNewPasswordLabel: 'Confirm New Password',
+        changeCredentialsBtn: 'Update Username & Password',
+        credentialsUpdatedTitle: 'Username & password updated!'
       },
       tabs: {
         profile: 'Profile & Photo',

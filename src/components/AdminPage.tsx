@@ -10,9 +10,12 @@ import {
   CloudOff,
   Code2,
   ExternalLink,
+  Eye,
+  EyeOff,
   FolderGit2,
   GraduationCap,
   Image as ImageIcon,
+  KeyRound,
   Languages,
   Loader2,
   Lock,
@@ -61,6 +64,19 @@ interface AdminPageProps {
   authUser: FirebaseUser | null;
   isAuthChecking: boolean;
   isAuthorized: boolean;
+  adminSessionChecked: boolean;
+  adminNeedsSetup: boolean;
+  adminCredentialAuthenticated: boolean;
+  adminCredentialUsername: string | null;
+  adminManagedByEnv: boolean;
+  onCredentialSetup: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  onCredentialLogin: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  onCredentialChange: (
+    currentPassword: string,
+    newUsername: string,
+    newPassword: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  onCredentialLogout: () => Promise<void>;
   hasCloudData: boolean;
   hasUnsyncedLocal: boolean;
   isSavingCloud: boolean;
@@ -87,6 +103,15 @@ export default function AdminPage({
   authUser,
   isAuthChecking,
   isAuthorized,
+  adminSessionChecked,
+  adminNeedsSetup,
+  adminCredentialAuthenticated,
+  adminCredentialUsername,
+  adminManagedByEnv,
+  onCredentialSetup,
+  onCredentialLogin,
+  onCredentialChange,
+  onCredentialLogout,
   hasCloudData,
   hasUnsyncedLocal,
   isSavingCloud,
@@ -106,6 +131,123 @@ export default function AdminPage({
   const levelLabels = EDUCATION_LEVEL_LABELS[lang];
   const [activeTab, setActiveTab] = useState<AdminTab>('profile');
   const [confirmReset, setConfirmReset] = useState(false);
+
+  // ==========================================================================
+  // STATE LOGIN USERNAME & PASSWORD + PENGATURAN KEAMANAN
+  // ==========================================================================
+  const [setupUsername, setSetupUsername] = useState('');
+  const [setupPassword, setSetupPassword] = useState('');
+  const [setupConfirmPassword, setSetupConfirmPassword] = useState('');
+  const [showSetupPass, setShowSetupPass] = useState(false);
+  const [setupError, setSetupError] = useState('');
+
+  const [loginUsername, setLoginUsername] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPass, setShowLoginPass] = useState(false);
+  const [loginError, setLoginError] = useState('');
+  const [isSubmittingCreds, setIsSubmittingCreds] = useState(false);
+
+  const [currentCredPassword, setCurrentCredPassword] = useState('');
+  const [newCredUsername, setNewCredUsername] = useState(adminCredentialUsername || '');
+  const [newCredPassword, setNewCredPassword] = useState('');
+  const [confirmNewCredPassword, setConfirmNewCredPassword] = useState('');
+  const [showChangePass, setShowChangePass] = useState(false);
+  const [changeCredError, setChangeCredError] = useState('');
+  const [isChangingCreds, setIsChangingCreds] = useState(false);
+
+  useEffect(() => {
+    if (adminCredentialUsername) {
+      setNewCredUsername((prev) => prev || adminCredentialUsername);
+    }
+  }, [adminCredentialUsername]);
+
+  const handleSetupSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSetupError('');
+    const trimmedUser = setupUsername.trim();
+    if (trimmedUser.length < 3 || !/^[a-zA-Z0-9._-]+$/.test(trimmedUser)) {
+      setSetupError(t.auth.setupUsernameErr);
+      return;
+    }
+    if (setupPassword.length < 6) {
+      setSetupError(t.auth.setupPasswordErr);
+      return;
+    }
+    if (setupPassword !== setupConfirmPassword) {
+      setSetupError(t.auth.setupMismatchErr);
+      return;
+    }
+
+    setIsSubmittingCreds(true);
+    try {
+      const result = await onCredentialSetup(trimmedUser, setupPassword);
+      if (!result.ok) {
+        setSetupError(result.error || t.auth.loginFailedTitle);
+      } else {
+        setSetupPassword('');
+        setSetupConfirmPassword('');
+      }
+    } finally {
+      setIsSubmittingCreds(false);
+    }
+  };
+
+  const handleLoginSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setLoginError('');
+    if (!loginUsername.trim() || !loginPassword) {
+      setLoginError(t.auth.loginSubtitle);
+      return;
+    }
+    setIsSubmittingCreds(true);
+    try {
+      const result = await onCredentialLogin(loginUsername.trim(), loginPassword);
+      if (!result.ok) {
+        setLoginError(result.error || t.auth.loginFailedTitle);
+      } else {
+        setLoginPassword('');
+      }
+    } finally {
+      setIsSubmittingCreds(false);
+    }
+  };
+
+  const handleChangeCredentialsSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setChangeCredError('');
+    const trimmedNewUser = newCredUsername.trim();
+    if (!currentCredPassword) {
+      setChangeCredError(t.auth.setupPasswordErr);
+      return;
+    }
+    if (trimmedNewUser.length < 3 || !/^[a-zA-Z0-9._-]+$/.test(trimmedNewUser)) {
+      setChangeCredError(t.auth.setupUsernameErr);
+      return;
+    }
+    if (newCredPassword.length < 6) {
+      setChangeCredError(t.auth.setupPasswordErr);
+      return;
+    }
+    if (newCredPassword !== confirmNewCredPassword) {
+      setChangeCredError(t.auth.setupMismatchErr);
+      return;
+    }
+
+    setIsChangingCreds(true);
+    try {
+      const result = await onCredentialChange(currentCredPassword, trimmedNewUser, newCredPassword);
+      if (!result.ok) {
+        setChangeCredError(result.error || t.auth.loginFailedTitle);
+      } else {
+        setCurrentCredPassword('');
+        setNewCredPassword('');
+        setConfirmNewCredPassword('');
+        onToast(t.auth.credentialsUpdatedTitle, trimmedNewUser);
+      }
+    } finally {
+      setIsChangingCreds(false);
+    }
+  };
 
   // ==========================================================================
   // STATE TAB PROFIL & FOTO
@@ -593,7 +735,7 @@ export default function AdminPage({
           </div>
 
           <div className="flex items-center gap-2">
-            {authUser && isAuthorized && (
+            {adminCredentialAuthenticated && authUser && isAuthorized && (
               <div
                 className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono ${
                   hasCloudData
@@ -648,7 +790,7 @@ export default function AdminPage({
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
-            {authUser && isAuthorized && (
+            {adminCredentialAuthenticated && authUser && isAuthorized && (
               <>
                 {!confirmReset ? (
                   <button
@@ -707,26 +849,178 @@ export default function AdminPage({
         </div>
       </header>
 
-      {isAuthChecking ? (
+      {!adminSessionChecked || isAuthChecking ? (
         <main className="max-w-lg mx-auto px-4 py-24 text-center">
           <div className={cardCls}>
             <Loader2 className="w-8 h-8 text-blue-400 animate-spin mx-auto mb-3" />
             <p className="text-sm text-slate-400">{t.auth.checking}</p>
           </div>
         </main>
+      ) : adminNeedsSetup ? (
+        <main className="max-w-md mx-auto px-4 py-16">
+          <form onSubmit={handleSetupSubmit} className={`${cardCls} space-y-5 p-8`}>
+            <div className="text-center space-y-2">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600/20 to-purple-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center mx-auto mb-3">
+                <KeyRound className="w-7 h-7" />
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-xs font-mono text-blue-400">
+                {t.auth.stepOneBadge}
+              </span>
+              <h2 className="text-2xl font-bold">{t.auth.setupTitle}</h2>
+              <p className={`text-sm leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                {t.auth.setupSubtitle}
+              </p>
+            </div>
+
+            {setupError && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-medium">
+                {setupError}
+              </div>
+            )}
+
+            <div>
+              <label className={labelCls}>{t.auth.usernameLabel}</label>
+              <input
+                type="text"
+                autoComplete="username"
+                placeholder={t.auth.usernamePlaceholder}
+                className={inputCls}
+                value={setupUsername}
+                onChange={(e) => setSetupUsername(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label className={labelCls}>{t.auth.passwordLabel}</label>
+              <div className="relative">
+                <input
+                  type={showSetupPass ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  placeholder={t.auth.passwordPlaceholder}
+                  className={`${inputCls} pr-10`}
+                  value={setupPassword}
+                  onChange={(e) => setSetupPassword(e.target.value)}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowSetupPass(!showSetupPass)}
+                  aria-label={showSetupPass ? t.auth.hidePassAria : t.auth.showPassAria}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                >
+                  {showSetupPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className={labelCls}>{t.auth.confirmPasswordLabel}</label>
+              <input
+                type={showSetupPass ? 'text' : 'password'}
+                autoComplete="new-password"
+                placeholder={t.auth.confirmPasswordPlaceholder}
+                className={inputCls}
+                value={setupConfirmPassword}
+                onChange={(e) => setSetupConfirmPassword(e.target.value)}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmittingCreds}
+              className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 disabled:opacity-60 text-white text-sm font-semibold shadow-lg shadow-blue-600/25 cursor-pointer"
+            >
+              {isSubmittingCreds ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <KeyRound className="w-4 h-4" />
+              )}
+              <span>{t.auth.setupSubmitBtn}</span>
+            </button>
+          </form>
+        </main>
+      ) : !adminCredentialAuthenticated ? (
+        <main className="max-w-md mx-auto px-4 py-16">
+          <form onSubmit={handleLoginSubmit} className={`${cardCls} space-y-5 p-8`}>
+            <div className="text-center space-y-2">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600/20 to-purple-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center mx-auto mb-3">
+                <Lock className="w-7 h-7" />
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-xs font-mono text-blue-400">
+                {t.auth.badge}
+              </span>
+              <h2 className="text-2xl font-bold">{t.auth.loginTitle}</h2>
+              <p className={`text-sm leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                {t.auth.loginSubtitle}
+              </p>
+            </div>
+
+            {loginError && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-medium">
+                {loginError}
+              </div>
+            )}
+
+            <div>
+              <label className={labelCls}>{t.auth.usernameLabel}</label>
+              <input
+                type="text"
+                autoComplete="username"
+                placeholder={t.auth.usernamePlaceholder}
+                className={inputCls}
+                value={loginUsername}
+                onChange={(e) => setLoginUsername(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label className={labelCls}>{t.auth.passwordLabel}</label>
+              <div className="relative">
+                <input
+                  type={showLoginPass ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  placeholder={t.auth.passwordPlaceholder}
+                  className={`${inputCls} pr-10`}
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPass(!showLoginPass)}
+                  aria-label={showLoginPass ? t.auth.hidePassAria : t.auth.showPassAria}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                >
+                  {showLoginPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmittingCreds}
+              className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 disabled:opacity-60 text-white text-sm font-semibold shadow-lg shadow-blue-600/25 cursor-pointer"
+            >
+              {isSubmittingCreds ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Lock className="w-4 h-4" />
+              )}
+              <span>{t.auth.loginSubmitBtn}</span>
+            </button>
+          </form>
+        </main>
       ) : !authUser ? (
         <main className="max-w-lg mx-auto px-4 py-20">
           <div className={`${cardCls} text-center space-y-5 p-8`}>
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600/20 to-purple-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center mx-auto">
-              <Lock className="w-7 h-7" />
+              <Cloud className="w-7 h-7" />
             </div>
             <div className="space-y-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-xs font-mono text-blue-400">
-                {t.auth.badge}
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-xs font-mono text-emerald-400">
+                {t.auth.stepTwoBadge}
               </span>
-              <h2 className="text-2xl font-bold">{t.auth.title}</h2>
+              <h2 className="text-2xl font-bold">{t.auth.stepTwoTitle}</h2>
               <p className={`text-sm leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                {t.auth.subtitle}
+                {t.auth.stepTwoSubtitle}
               </p>
             </div>
             <button
@@ -736,6 +1030,18 @@ export default function AdminPage({
             >
               <Cloud className="w-4 h-4" />
               <span>{t.auth.googleBtn}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onCredentialLogout}
+              className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-medium cursor-pointer ${
+                isDark
+                  ? 'border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                  : 'border-slate-200 text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>{t.auth.lockGateBtn}</span>
             </button>
           </div>
         </main>
@@ -1084,6 +1390,117 @@ export default function AdminPage({
                 </button>
               </div>
             </form>
+
+            {/* Kartu Pengaturan Keamanan Username & Password Admin */}
+            <div className={`lg:col-span-12 ${cardCls} space-y-4`}>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-bold flex items-center gap-2">
+                    <KeyRound className="w-4 h-4 text-blue-400" />
+                    <span>{t.auth.securityCardTitle}</span>
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">{t.auth.securityCardDesc}</p>
+                </div>
+                {adminCredentialUsername && (
+                  <div className="text-xs font-mono text-blue-400">
+                    {t.auth.currentUserLabel}:{' '}
+                    <span className="font-semibold">{adminCredentialUsername}</span>
+                  </div>
+                )}
+              </div>
+
+              {adminManagedByEnv ? (
+                <div
+                  className={`p-4 rounded-xl border text-xs ${
+                    isDark
+                      ? 'bg-slate-900/70 border-slate-800 text-slate-300'
+                      : 'bg-slate-50 border-slate-200 text-slate-600'
+                  }`}
+                >
+                  {t.auth.managedByEnvNote}
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleChangeCredentialsSubmit}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end"
+                >
+                  {changeCredError && (
+                    <div className="sm:col-span-2 lg:col-span-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-medium">
+                      {changeCredError}
+                    </div>
+                  )}
+
+                  <div>
+                    <label className={labelCls}>{t.auth.currentPasswordLabel}</label>
+                    <input
+                      type={showChangePass ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      className={inputCls}
+                      value={currentCredPassword}
+                      onChange={(e) => setCurrentCredPassword(e.target.value)}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelCls}>{t.auth.newUsernameLabel}</label>
+                    <input
+                      type="text"
+                      autoComplete="username"
+                      className={inputCls}
+                      value={newCredUsername}
+                      onChange={(e) => setNewCredUsername(e.target.value)}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelCls}>{t.auth.newPasswordLabel}</label>
+                    <div className="relative">
+                      <input
+                        type={showChangePass ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        className={`${inputCls} pr-10`}
+                        value={newCredPassword}
+                        onChange={(e) => setNewCredPassword(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowChangePass(!showChangePass)}
+                        aria-label={showChangePass ? t.auth.hidePassAria : t.auth.showPassAria}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                      >
+                        {showChangePass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelCls}>{t.auth.confirmNewPasswordLabel}</label>
+                    <input
+                      type={showChangePass ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      className={inputCls}
+                      value={confirmNewCredPassword}
+                      onChange={(e) => setConfirmNewCredPassword(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 lg:col-span-4">
+                    <button
+                      type="submit"
+                      disabled={isChangingCreds}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs sm:text-sm font-semibold disabled:opacity-60 cursor-pointer"
+                    >
+                      {isChangingCreds ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <KeyRound className="w-4 h-4 text-blue-400" />
+                      )}
+                      <span>{t.auth.changeCredentialsBtn}</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
           </div>
         )}
 

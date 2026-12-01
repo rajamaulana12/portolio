@@ -637,6 +637,14 @@ export default function App() {
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [isSavingCloud, setIsSavingCloud] = useState(false);
 
+  // State Sesi Username & Password Admin (disimpan hanya di memori React, tidak di localStorage)
+  const [adminSessionToken, setAdminSessionToken] = useState<string | null>(null);
+  const [adminSessionChecked, setAdminSessionChecked] = useState(false);
+  const [adminNeedsSetup, setAdminNeedsSetup] = useState(false);
+  const [adminCredentialAuthenticated, setAdminCredentialAuthenticated] = useState(false);
+  const [adminCredentialUsername, setAdminCredentialUsername] = useState<string | null>(null);
+  const [adminManagedByEnv, setAdminManagedByEnv] = useState(false);
+
   // State Tema (Default: Dark Mode)
   const [isDark, setIsDark] = useState(true);
 
@@ -746,10 +754,163 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
+  // Pantau status Username & Password admin saat membuka halaman Admin
+  useEffect(() => {
+    if (!isAdminMode) return;
+    let cancelled = false;
+
+    const checkCredentialSession = async () => {
+      try {
+        const res = await fetch('/api/admin/auth-status', {
+          headers: adminSessionToken
+            ? { Authorization: `Bearer ${adminSessionToken}` }
+            : undefined
+        });
+        if (!res.ok) throw new Error('Failed to check admin auth status');
+        const payload = (await res.json()) as {
+          needsSetup?: boolean;
+          authenticated?: boolean;
+          username?: string | null;
+          managedByEnv?: boolean;
+        };
+        if (cancelled) return;
+        setAdminNeedsSetup(Boolean(payload.needsSetup));
+        setAdminCredentialAuthenticated(Boolean(payload.authenticated));
+        setAdminCredentialUsername(payload.username ?? null);
+        setAdminManagedByEnv(Boolean(payload.managedByEnv));
+      } catch {
+        if (cancelled) return;
+        setAdminNeedsSetup(false);
+        setAdminCredentialAuthenticated(false);
+      } finally {
+        if (!cancelled) setAdminSessionChecked(true);
+      }
+    };
+
+    checkCredentialSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdminMode, adminSessionToken]);
+
   const exitAdminPage = () => {
     setIsAdminMode(false);
     window.history.pushState(null, '', '/');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCredentialSetup = async (
+    username: string,
+    password: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const res = await fetch('/api/admin/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const payload = (await res.json()) as {
+        token?: string;
+        username?: string;
+        managedByEnv?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !payload.token) {
+        return { ok: false, error: payload.error };
+      }
+      setAdminSessionToken(payload.token);
+      setAdminNeedsSetup(false);
+      setAdminCredentialAuthenticated(true);
+      setAdminCredentialUsername(payload.username || username);
+      setAdminManagedByEnv(Boolean(payload.managedByEnv));
+      return { ok: true };
+    } catch {
+      return { ok: false, error: t.admin.auth.loginFailedTitle };
+    }
+  };
+
+  const handleCredentialLogin = async (
+    username: string,
+    password: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const payload = (await res.json()) as {
+        token?: string;
+        username?: string;
+        managedByEnv?: boolean;
+        setupRequired?: boolean;
+        error?: string;
+      };
+      if (payload.setupRequired) {
+        setAdminNeedsSetup(true);
+      }
+      if (!res.ok || !payload.token) {
+        return { ok: false, error: payload.error };
+      }
+      setAdminSessionToken(payload.token);
+      setAdminNeedsSetup(false);
+      setAdminCredentialAuthenticated(true);
+      setAdminCredentialUsername(payload.username || username);
+      setAdminManagedByEnv(Boolean(payload.managedByEnv));
+      return { ok: true };
+    } catch {
+      return { ok: false, error: t.admin.auth.loginFailedTitle };
+    }
+  };
+
+  const handleCredentialChange = async (
+    currentPassword: string,
+    newUsername: string,
+    newPassword: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!adminSessionToken) {
+      return { ok: false, error: t.admin.auth.loginFailedTitle };
+    }
+    try {
+      const res = await fetch('/api/admin/change-credentials', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminSessionToken}`
+        },
+        body: JSON.stringify({ currentPassword, newUsername, newPassword })
+      });
+      const payload = (await res.json()) as {
+        token?: string;
+        username?: string;
+        error?: string;
+      };
+      if (!res.ok || !payload.token) {
+        return { ok: false, error: payload.error };
+      }
+      setAdminSessionToken(payload.token);
+      setAdminCredentialUsername(payload.username || newUsername);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: t.admin.auth.loginFailedTitle };
+    }
+  };
+
+  const handleCredentialLogout = async () => {
+    try {
+      if (adminSessionToken) {
+        await fetch('/api/admin/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${adminSessionToken}` }
+        });
+      }
+    } catch {
+      // Ignore network errors on logout
+    } finally {
+      setAdminSessionToken(null);
+      setAdminCredentialAuthenticated(false);
+      setAdminCredentialUsername(null);
+    }
   };
 
   const handleSignInAdmin = async () => {
@@ -767,6 +928,7 @@ export default function App() {
 
   const handleSignOutAdmin = async () => {
     try {
+      await handleCredentialLogout();
       await signOutAdmin();
       setIsAuthorized(false);
       triggerToast(t.toast.authSignedOutTitle, '');
@@ -1058,6 +1220,15 @@ export default function App() {
           authUser={authUser}
           isAuthChecking={isAuthChecking}
           isAuthorized={isAuthorized}
+          adminSessionChecked={adminSessionChecked}
+          adminNeedsSetup={adminNeedsSetup}
+          adminCredentialAuthenticated={adminCredentialAuthenticated}
+          adminCredentialUsername={adminCredentialUsername}
+          adminManagedByEnv={adminManagedByEnv}
+          onCredentialSetup={handleCredentialSetup}
+          onCredentialLogin={handleCredentialLogin}
+          onCredentialChange={handleCredentialChange}
+          onCredentialLogout={handleCredentialLogout}
           hasCloudData={cloudStatus.hasCloudData}
           hasUnsyncedLocal={hasUnsyncedLocal}
           isSavingCloud={isSavingCloud}
