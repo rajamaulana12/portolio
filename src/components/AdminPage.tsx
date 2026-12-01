@@ -138,11 +138,13 @@ export default function AdminPage({
   const [setupUsername, setSetupUsername] = useState('');
   const [setupPassword, setSetupPassword] = useState('');
   const [setupConfirmPassword, setSetupConfirmPassword] = useState('');
+  const [showSetupUser, setShowSetupUser] = useState(false);
   const [showSetupPass, setShowSetupPass] = useState(false);
   const [setupError, setSetupError] = useState('');
 
   const [loginUsername, setLoginUsername] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginUser, setShowLoginUser] = useState(false);
   const [showLoginPass, setShowLoginPass] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [isSubmittingCreds, setIsSubmittingCreds] = useState(false);
@@ -151,6 +153,7 @@ export default function AdminPage({
   const [newCredUsername, setNewCredUsername] = useState(adminCredentialUsername || '');
   const [newCredPassword, setNewCredPassword] = useState('');
   const [confirmNewCredPassword, setConfirmNewCredPassword] = useState('');
+  const [showChangeUser, setShowChangeUser] = useState(false);
   const [showChangePass, setShowChangePass] = useState(false);
   const [changeCredError, setChangeCredError] = useState('');
   const [isChangingCreds, setIsChangingCreds] = useState(false);
@@ -880,14 +883,24 @@ export default function AdminPage({
 
             <div>
               <label className={labelCls}>{t.auth.usernameLabel}</label>
-              <input
-                type="text"
-                autoComplete="username"
-                placeholder={t.auth.usernamePlaceholder}
-                className={inputCls}
-                value={setupUsername}
-                onChange={(e) => setSetupUsername(e.target.value)}
-              />
+              <div className="relative">
+                <input
+                  type={showSetupUser ? 'text' : 'password'}
+                  autoComplete="username"
+                  placeholder={t.auth.usernamePlaceholder}
+                  className={`${inputCls} pr-10`}
+                  value={setupUsername}
+                  onChange={(e) => setSetupUsername(e.target.value)}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowSetupUser(!showSetupUser)}
+                  aria-label={showSetupUser ? t.auth.hidePassAria : t.auth.showPassAria}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                >
+                  {showSetupUser ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             <div>
@@ -962,14 +975,24 @@ export default function AdminPage({
 
             <div>
               <label className={labelCls}>{t.auth.usernameLabel}</label>
-              <input
-                type="text"
-                autoComplete="username"
-                placeholder={t.auth.usernamePlaceholder}
-                className={inputCls}
-                value={loginUsername}
-                onChange={(e) => setLoginUsername(e.target.value)}
-              />
+              <div className="relative">
+                <input
+                  type={showLoginUser ? 'text' : 'password'}
+                  autoComplete="username"
+                  placeholder={t.auth.usernamePlaceholder}
+                  className={`${inputCls} pr-10`}
+                  value={loginUsername}
+                  onChange={(e) => setLoginUsername(e.target.value)}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginUser(!showLoginUser)}
+                  aria-label={showLoginUser ? t.auth.hidePassAria : t.auth.showPassAria}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                >
+                  {showLoginUser ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             <div>
@@ -1404,7 +1427,11 @@ export default function AdminPage({
                 {adminCredentialUsername && (
                   <div className="text-xs font-mono text-blue-400">
                     {t.auth.currentUserLabel}:{' '}
-                    <span className="font-semibold">{adminCredentialUsername}</span>
+                    <span className="font-semibold tracking-widest">
+                      {showChangeUser
+                        ? adminCredentialUsername
+                        : '•'.repeat(Math.max(6, adminCredentialUsername.length))}
+                    </span>
                   </div>
                 )}
               </div>
@@ -1443,13 +1470,23 @@ export default function AdminPage({
 
                   <div>
                     <label className={labelCls}>{t.auth.newUsernameLabel}</label>
-                    <input
-                      type="text"
-                      autoComplete="username"
-                      className={inputCls}
-                      value={newCredUsername}
-                      onChange={(e) => setNewCredUsername(e.target.value)}
-                    />
+                    <div className="relative">
+                      <input
+                        type={showChangeUser ? 'text' : 'password'}
+                        autoComplete="username"
+                        className={`${inputCls} pr-10`}
+                        value={newCredUsername}
+                        onChange={(e) => setNewCredUsername(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowChangeUser(!showChangeUser)}
+                        aria-label={showChangeUser ? t.auth.hidePassAria : t.auth.showPassAria}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                      >
+                        {showChangeUser ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
 
                   <div>
