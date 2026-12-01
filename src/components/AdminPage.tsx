@@ -1,20 +1,28 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import type { User as FirebaseUser } from 'firebase/auth';
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
   Camera,
+  Cloud,
+  CloudOff,
   Code2,
   FolderGit2,
   GraduationCap,
   Languages,
+  Loader2,
+  Lock,
+  LogOut,
   Pencil,
   Plus,
   RotateCcw,
   Save,
+  ShieldAlert,
   Sun,
   Moon,
   Trash2,
+  UploadCloud,
   User,
   X
 } from 'lucide-react';
@@ -24,6 +32,7 @@ import {
   type Language
 } from '../data/i18n';
 import {
+  compressImageFileToDataUrl,
   EDUCATION_LEVELS,
   PROJECT_ICON_MAP,
   PROJECT_STYLE_PRESETS,
@@ -43,10 +52,19 @@ interface AdminPageProps {
   data: PortfolioData;
   isDark: boolean;
   lang: Language;
+  authUser: FirebaseUser | null;
+  isAuthChecking: boolean;
+  isAuthorized: boolean;
+  hasCloudData: boolean;
+  hasUnsyncedLocal: boolean;
+  isSavingCloud: boolean;
+  onSignIn: () => Promise<void>;
+  onSignOut: () => Promise<void>;
+  onSyncLocalToCloud: () => Promise<void>;
   onToggleTheme: () => void;
   onToggleLang: () => void;
-  onSave: (nextData: PortfolioData, message?: string) => void;
-  onResetDefault: () => void;
+  onSave: (nextData: PortfolioData, message?: string) => void | Promise<void>;
+  onResetDefault: () => void | Promise<void>;
   onExitAdmin: () => void;
   onToast: (title: string, subtitle: string) => void;
 }
@@ -57,6 +75,15 @@ export default function AdminPage({
   data,
   isDark,
   lang,
+  authUser,
+  isAuthChecking,
+  isAuthorized,
+  hasCloudData,
+  hasUnsyncedLocal,
+  isSavingCloud,
+  onSignIn,
+  onSignOut,
+  onSyncLocalToCloud,
   onToggleTheme,
   onToggleLang,
   onSave,
@@ -81,7 +108,7 @@ export default function AdminPage({
     setRolesInput(data.profile.rotatingRoles.join(', '));
   }, [data.profile]);
 
-  const handlePhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -95,15 +122,18 @@ export default function AdminPage({
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        const updatedProfile = { ...profileForm, photoSrc: reader.result };
-        setProfileForm(updatedProfile);
-        onSave({ ...data, profile: updatedProfile }, t.messages.photoSaved);
+    try {
+      const compressedDataUrl = await compressImageFileToDataUrl(file);
+      if (!compressedDataUrl) {
+        onToast(t.messages.invalidFileTitle, t.messages.invalidFileDesc);
+        return;
       }
-    };
-    reader.readAsDataURL(file);
+      const updatedProfile = { ...profileForm, photoSrc: compressedDataUrl };
+      setProfileForm(updatedProfile);
+      await onSave({ ...data, profile: updatedProfile }, t.messages.photoSaved);
+    } catch {
+      onToast(t.messages.invalidFileTitle, t.messages.invalidFileDesc);
+    }
   };
 
   const handleRemovePhoto = () => {
@@ -442,7 +472,34 @@ export default function AdminPage({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            {authUser && isAuthorized && (
+              <div
+                className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono ${
+                  hasCloudData
+                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400'
+                    : 'bg-amber-500/10 border-amber-500/25 text-amber-400'
+                }`}
+              >
+                {isSavingCloud ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>{t.savingLabel}</span>
+                  </>
+                ) : hasCloudData ? (
+                  <>
+                    <Cloud className="w-3.5 h-3.5" />
+                    <span>{t.cloudSynced}</span>
+                  </>
+                ) : (
+                  <>
+                    <CloudOff className="w-3.5 h-3.5" />
+                    <span>{t.cloudNotSyncedYet}</span>
+                  </>
+                )}
+              </div>
+            )}
+
             <button
               type="button"
               onClick={onToggleLang}
@@ -471,54 +528,162 @@ export default function AdminPage({
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
-            {!confirmReset ? (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
-                  isDark
-                    ? 'bg-[#0D1224] hover:bg-rose-950/50 border-slate-800 text-slate-300 hover:text-rose-300 hover:border-rose-500/40'
-                    : 'bg-white hover:bg-rose-50 border-slate-200 text-slate-700 hover:text-rose-600'
-                }`}
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>{t.resetBtn}</span>
-              </button>
-            ) : (
-              <div className="flex items-center gap-1.5">
+            {authUser && isAuthorized && (
+              <>
+                {!confirmReset ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(true)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                      isDark
+                        ? 'bg-[#0D1224] hover:bg-rose-950/50 border-slate-800 text-slate-300 hover:text-rose-300 hover:border-rose-500/40'
+                        : 'bg-white hover:bg-rose-50 border-slate-200 text-slate-700 hover:text-rose-600'
+                    }`}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">{t.resetBtn}</span>
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onResetDefault();
+                        setProfileForm(data.profile);
+                        setConfirmReset(false);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      {t.confirmResetBtn}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReset(false)}
+                      className={`px-2.5 py-2 rounded-xl border text-xs cursor-pointer ${
+                        isDark ? 'border-slate-700 text-slate-300' : 'border-slate-300 text-slate-700'
+                      }`}
+                    >
+                      {t.cancelBtn}
+                    </button>
+                  </div>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => {
-                    onResetDefault();
-                    setProfileForm(data.profile);
-                    setConfirmReset(false);
-                  }}
-                  className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
-                >
-                  {t.confirmResetBtn}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className={`px-2.5 py-2 rounded-xl border text-xs cursor-pointer ${
-                    isDark ? 'border-slate-700 text-slate-300' : 'border-slate-300 text-slate-700'
+                  onClick={onSignOut}
+                  title={authUser.email || t.signOutBtn}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                    isDark
+                      ? 'bg-[#0D1224] hover:bg-slate-800 border-slate-800 text-slate-300'
+                      : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
                   }`}
                 >
-                  {t.cancelBtn}
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">{t.signOutBtn}</span>
                 </button>
-              </div>
+              </>
             )}
           </div>
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        {/* Tabs Navigation */}
-        <div
-          className={`flex flex-wrap gap-2 p-1.5 rounded-2xl border ${
-            isDark ? 'bg-[#0D1224] border-slate-800' : 'bg-white border-slate-200'
-          }`}
-        >
+      {isAuthChecking ? (
+        <main className="max-w-lg mx-auto px-4 py-24 text-center">
+          <div className={cardCls}>
+            <Loader2 className="w-8 h-8 text-blue-400 animate-spin mx-auto mb-3" />
+            <p className="text-sm text-slate-400">{t.auth.checking}</p>
+          </div>
+        </main>
+      ) : !authUser ? (
+        <main className="max-w-lg mx-auto px-4 py-20">
+          <div className={`${cardCls} text-center space-y-5 p-8`}>
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600/20 to-purple-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center mx-auto">
+              <Lock className="w-7 h-7" />
+            </div>
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-xs font-mono text-blue-400">
+                {t.auth.badge}
+              </span>
+              <h2 className="text-2xl font-bold">{t.auth.title}</h2>
+              <p className={`text-sm leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                {t.auth.subtitle}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onSignIn}
+              className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white text-sm font-semibold shadow-lg shadow-blue-600/25 cursor-pointer"
+            >
+              <Cloud className="w-4 h-4" />
+              <span>{t.auth.googleBtn}</span>
+            </button>
+          </div>
+        </main>
+      ) : !isAuthorized ? (
+        <main className="max-w-lg mx-auto px-4 py-20">
+          <div className={`${cardCls} text-center space-y-5 p-8`}>
+            <div className="w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto">
+              <ShieldAlert className="w-7 h-7" />
+            </div>
+            <div className="space-y-2">
+              <h2 className="text-xl font-bold">{t.auth.unauthorizedTitle}</h2>
+              <p className="text-xs font-mono text-blue-400">{authUser.email}</p>
+              <p className={`text-sm leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                {t.auth.unauthorizedDesc}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>{t.auth.switchAccountBtn}</span>
+            </button>
+          </div>
+        </main>
+      ) : (
+        <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+          {/* Banner migrasi jika ada perubahan lokal yang belum tersinkron ke Cloud */}
+          {!hasCloudData && hasUnsyncedLocal && (
+            <div
+              className={`rounded-2xl border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                isDark
+                  ? 'bg-blue-950/35 border-blue-500/40 text-slate-100'
+                  : 'bg-blue-50 border-blue-200 text-slate-900'
+              }`}
+            >
+              <div className="space-y-1">
+                <div className="font-bold text-sm sm:text-base flex items-center gap-2 text-blue-400">
+                  <UploadCloud className="w-4 h-4 shrink-0" />
+                  <span>{t.auth.localBannerTitle}</span>
+                </div>
+                <p className={`text-xs sm:text-sm ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                  {t.auth.localBannerDesc}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingCloud}
+                onClick={onSyncLocalToCloud}
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 disabled:opacity-60 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+              >
+                {isSavingCloud ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <UploadCloud className="w-4 h-4" />
+                )}
+                <span>{t.auth.syncLocalBtn}</span>
+              </button>
+            </div>
+          )}
+
+          {/* Tabs Navigation */}
+          <div
+            className={`flex flex-wrap gap-2 p-1.5 rounded-2xl border ${
+              isDark ? 'bg-[#0D1224] border-slate-800' : 'bg-white border-slate-200'
+            }`}
+          >
           {[
             { id: 'profile' as const, label: t.tabs.profile, icon: User },
             { id: 'skills' as const, label: `${t.tabs.skills} (${data.skills.length})`, icon: Code2 },
@@ -1384,7 +1549,8 @@ export default function AdminPage({
             </div>
           </div>
         )}
-      </main>
+        </main>
+      )}
     </div>
   );
 }

@@ -15,6 +15,16 @@ import {
   Terminal,
   type LucideIcon
 } from 'lucide-react';
+import {
+  deleteDoc,
+  doc,
+  getDoc,
+  onSnapshot,
+  serverTimestamp,
+  setDoc,
+  updateDoc
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 
 export type SkillIconKey =
   | 'FileCode2'
@@ -548,3 +558,397 @@ export function clearPortfolioData(): PortfolioData {
   }
   return DEFAULT_PORTFOLIO_DATA;
 }
+
+export function hasCustomLocalPortfolioData(): boolean {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const legacy = localStorage.getItem(LEGACY_AVATAR_KEY);
+    if (legacy) return true;
+    if (!raw) return false;
+    return raw !== JSON.stringify(DEFAULT_PORTFOLIO_DATA);
+  } catch {
+    return false;
+  }
+}
+
+// ============================================================================
+// IMAGE COMPRESSION & DEFENSIVE BLUEPRINT SANITIZATION
+// ============================================================================
+
+const MAX_PHOTO_DATAURL_CHARS = 420000;
+const PROFILE_DOC_PATH = 'portfolio_profile/main';
+const CONTENT_DOC_PATH = 'portfolio_content/main';
+
+function truncateStr(val: unknown, maxLen: number, fallback = ''): string {
+  const str = typeof val === 'string' ? val.trim() : fallback;
+  return str.length > maxLen ? str.slice(0, maxLen) : str;
+}
+
+function sanitizeId(raw: unknown, prefix: string, idx: number): string {
+  const cleaned =
+    typeof raw === 'string' ? raw.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 120) : '';
+  return cleaned.length > 0 ? cleaned : `${prefix}-${idx + 1}`;
+}
+
+export async function compressDataUrlIfNeeded(
+  dataUrl: string,
+  maxDimension = 560
+): Promise<string> {
+  if (!dataUrl || !dataUrl.startsWith('data:image/')) {
+    return '';
+  }
+  if (dataUrl.length <= 240000) {
+    return dataUrl;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxDimension / Math.max(img.width || 1, img.height || 1));
+      const width = Math.max(1, Math.round((img.width || maxDimension) * scale));
+      const height = Math.max(1, Math.round((img.height || maxDimension) * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(dataUrl.slice(0, MAX_PHOTO_DATAURL_CHARS));
+        return;
+      }
+
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const qualities = [0.84, 0.72, 0.58, 0.45];
+      let output = canvas.toDataURL('image/webp', qualities[0]);
+      for (let i = 0; i < qualities.length; i += 1) {
+        const candidate = canvas.toDataURL('image/jpeg', qualities[i]);
+        output = candidate.length < output.length ? candidate : output;
+        if (output.length <= MAX_PHOTO_DATAURL_CHARS) {
+          resolve(output);
+          return;
+        }
+      }
+
+      // Final downscale pass if image is still unusually dense
+      const smallCanvas = document.createElement('canvas');
+      smallCanvas.width = Math.max(1, Math.round(width * 0.65));
+      smallCanvas.height = Math.max(1, Math.round(height * 0.65));
+      const smallCtx = smallCanvas.getContext('2d');
+      if (smallCtx) {
+        smallCtx.drawImage(canvas, 0, 0, smallCanvas.width, smallCanvas.height);
+        resolve(smallCanvas.toDataURL('image/jpeg', 0.6));
+      } else {
+        resolve(output.slice(0, MAX_PHOTO_DATAURL_CHARS));
+      }
+    };
+    img.onerror = () => resolve('');
+    img.src = dataUrl;
+  });
+}
+
+export async function compressImageFileToDataUrl(file: File): Promise<string> {
+  const rawDataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Failed to read image file'));
+      }
+    };
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.readAsDataURL(file);
+  });
+
+  return compressDataUrlIfNeeded(rawDataUrl, 560);
+}
+
+function buildFirestoreProfilePayload(profile: ProfileData, compressedPhoto: string) {
+  const def = DEFAULT_PORTFOLIO_DATA.profile;
+  const roles = (profile.rotatingRoles || [])
+    .map((r) => truncateStr(r, 60))
+    .filter(Boolean)
+    .slice(0, 10);
+
+  return {
+    fullName: truncateStr(profile.fullName, 120, def.fullName) || def.fullName,
+    monogram: truncateStr(profile.monogram, 4, def.monogram) || def.monogram,
+    profession: truncateStr(profile.profession, 160, def.profession) || def.profession,
+    institution: truncateStr(profile.institution, 160, def.institution) || def.institution,
+    studyProgram: truncateStr(profile.studyProgram, 160, ''),
+    location: truncateStr(profile.location, 120, def.location) || def.location,
+    status: truncateStr(profile.status, 80, def.status) || def.status,
+    contactEmail: truncateStr(profile.email, 160, def.email) || def.email,
+    photoSrc: compressedPhoto.length <= MAX_PHOTO_DATAURL_CHARS ? compressedPhoto : '',
+    rotatingRoles: roles.length > 0 ? roles : ['Web Developer'],
+    heroBio: truncateStr(profile.heroBio, 800, def.heroBio) || def.heroBio,
+    aboutIntro: truncateStr(profile.aboutIntro, 2000, def.aboutIntro) || def.aboutIntro,
+    aboutStory: truncateStr(profile.aboutStory, 2000, ''),
+    focusArea: truncateStr(profile.focusArea, 120, def.focusArea) || def.focusArea,
+    githubUrl: truncateStr(profile.socials?.github, 300, ''),
+    linkedinUrl: truncateStr(profile.socials?.linkedin, 300, ''),
+    instagramUrl: truncateStr(profile.socials?.instagram, 300, '')
+  };
+}
+
+function buildFirestoreContentPayload(data: PortfolioData) {
+  const skills = (data.skills || []).slice(0, 30).map((s, idx) => ({
+    id: sanitizeId(s.id, 'skill', idx),
+    name: truncateStr(s.name, 80, 'Technology') || 'Technology',
+    category: truncateStr(s.category, 80, 'Teknologi') || 'Teknologi',
+    level: Math.min(100, Math.max(1, Number(s.level) || 80)),
+    iconKey: truncateStr(s.iconKey, 40, 'Code2') || 'Code2',
+    accent: truncateStr(s.accent, 120, SKILL_COLOR_PRESETS[0].accent) || SKILL_COLOR_PRESETS[0].accent,
+    badgeColor:
+      truncateStr(s.badgeColor, 160, SKILL_COLOR_PRESETS[0].badgeColor) ||
+      SKILL_COLOR_PRESETS[0].badgeColor,
+    description: truncateStr(s.description, 500, '')
+  }));
+
+  const projects = (data.projects || []).slice(0, 30).map((p, idx) => ({
+    id: sanitizeId(p.id, 'proj', idx),
+    title: truncateStr(p.title, 160, 'Project') || 'Project',
+    category: truncateStr(p.category, 80, 'Web Development') || 'Web Development',
+    shortDesc: truncateStr(p.shortDesc, 600, ''),
+    fullDesc: truncateStr(p.fullDesc, 2000, ''),
+    technologies: (p.technologies || [])
+      .map((t) => truncateStr(t, 60))
+      .filter(Boolean)
+      .slice(0, 15),
+    features: (p.features || [])
+      .map((f) => truncateStr(f, 300))
+      .filter(Boolean)
+      .slice(0, 15),
+    demoUrl: truncateStr(p.demoUrl, 300, ''),
+    repoUrl: truncateStr(p.repoUrl, 300, ''),
+    previewStyle: {
+      gradient:
+        truncateStr(p.previewStyle?.gradient, 160, PROJECT_STYLE_PRESETS[0].gradient) ||
+        PROJECT_STYLE_PRESETS[0].gradient,
+      iconKey: truncateStr(p.previewStyle?.iconKey, 40, 'FolderGit2') || 'FolderGit2',
+      accentHex:
+        truncateStr(p.previewStyle?.accentHex, 20, PROJECT_STYLE_PRESETS[0].accentHex) ||
+        PROJECT_STYLE_PRESETS[0].accentHex,
+      tagLabel: truncateStr(p.previewStyle?.tagLabel, 80, '')
+    }
+  }));
+
+  const education = (data.education || []).slice(0, 20).map((e, idx) => ({
+    id: sanitizeId(e.id, 'edu', idx),
+    level: inferEducationLevel(e),
+    period: truncateStr(e.period, 80, ''),
+    institution: truncateStr(e.institution, 160, 'Institusi Pendidikan') || 'Institusi Pendidikan',
+    degree: truncateStr(e.degree, 160, ''),
+    location: truncateStr(e.location, 120, 'Indonesia'),
+    status: truncateStr(e.status, 80, 'Lulus'),
+    description: truncateStr(e.description, 1500, ''),
+    courses: (e.courses || [])
+      .map((c) => truncateStr(c, 100))
+      .filter(Boolean)
+      .slice(0, 20)
+  }));
+
+  return { skills, projects, education };
+}
+
+function mapCloudProfileToState(raw: Record<string, unknown>): ProfileData {
+  const def = DEFAULT_PORTFOLIO_DATA.profile;
+  return {
+    fullName: typeof raw.fullName === 'string' ? raw.fullName : def.fullName,
+    monogram: typeof raw.monogram === 'string' ? raw.monogram : def.monogram,
+    profession: typeof raw.profession === 'string' ? raw.profession : def.profession,
+    institution: typeof raw.institution === 'string' ? raw.institution : def.institution,
+    studyProgram: typeof raw.studyProgram === 'string' ? raw.studyProgram : def.studyProgram,
+    location: typeof raw.location === 'string' ? raw.location : def.location,
+    status: typeof raw.status === 'string' ? raw.status : def.status,
+    email: typeof raw.contactEmail === 'string' ? raw.contactEmail : def.email,
+    photoSrc: typeof raw.photoSrc === 'string' && raw.photoSrc.length > 0 ? raw.photoSrc : null,
+    rotatingRoles: Array.isArray(raw.rotatingRoles)
+      ? raw.rotatingRoles.filter((r): r is string => typeof r === 'string')
+      : def.rotatingRoles,
+    heroBio: typeof raw.heroBio === 'string' ? raw.heroBio : def.heroBio,
+    aboutIntro: typeof raw.aboutIntro === 'string' ? raw.aboutIntro : def.aboutIntro,
+    aboutStory: typeof raw.aboutStory === 'string' ? raw.aboutStory : def.aboutStory,
+    focusArea: typeof raw.focusArea === 'string' ? raw.focusArea : def.focusArea,
+    socials: {
+      github: typeof raw.githubUrl === 'string' ? raw.githubUrl : def.socials.github,
+      linkedin: typeof raw.linkedinUrl === 'string' ? raw.linkedinUrl : def.socials.linkedin,
+      instagram: typeof raw.instagramUrl === 'string' ? raw.instagramUrl : def.socials.instagram
+    }
+  };
+}
+
+export interface CloudSyncStatus {
+  cloudLoaded: boolean;
+  hasCloudData: boolean;
+}
+
+export function subscribeToCloudPortfolio(
+  onData: (data: PortfolioData, status: CloudSyncStatus) => void,
+  onError?: (err: Error) => void
+): () => void {
+  let latestProfile: ProfileData | null = null;
+  let latestContent: {
+    skills: SkillItem[];
+    projects: ProjectItem[];
+    education: EducationItem[];
+  } | null = null;
+  let profileResolved = false;
+  let contentResolved = false;
+
+  const emitIfReady = () => {
+    if (!profileResolved || !contentResolved) return;
+    const localFallback = loadPortfolioData();
+    const hasCloudData = Boolean(latestProfile || latestContent);
+    const merged: PortfolioData = {
+      profile: latestProfile || localFallback.profile,
+      skills: latestContent?.skills || localFallback.skills,
+      projects: latestContent?.projects || localFallback.projects,
+      education: latestContent?.education || localFallback.education
+    };
+    if (hasCloudData) {
+      savePortfolioData(merged);
+    }
+    onData(merged, { cloudLoaded: true, hasCloudData });
+  };
+
+  const unsubProfile = onSnapshot(
+    doc(db, 'portfolio_profile', 'main'),
+    (snap) => {
+      profileResolved = true;
+      latestProfile = snap.exists()
+        ? mapCloudProfileToState(snap.data() as Record<string, unknown>)
+        : null;
+      emitIfReady();
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, PROFILE_DOC_PATH);
+      } catch (wrapped) {
+        onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+
+  const unsubContent = onSnapshot(
+    doc(db, 'portfolio_content', 'main'),
+    (snap) => {
+      contentResolved = true;
+      if (snap.exists()) {
+        const raw = snap.data() as Record<string, unknown>;
+        latestContent = {
+          skills: Array.isArray(raw.skills)
+            ? (raw.skills as SkillItem[])
+            : DEFAULT_PORTFOLIO_DATA.skills,
+          projects: Array.isArray(raw.projects)
+            ? (raw.projects as ProjectItem[])
+            : DEFAULT_PORTFOLIO_DATA.projects,
+          education: normalizeEducationList(raw.education)
+        };
+      } else {
+        latestContent = null;
+      }
+      emitIfReady();
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, CONTENT_DOC_PATH);
+      } catch (wrapped) {
+        onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+
+  return () => {
+    unsubProfile();
+    unsubContent();
+  };
+}
+
+export async function savePortfolioToCloud(
+  data: PortfolioData,
+  uid: string
+): Promise<PortfolioData> {
+  const compressedPhoto = data.profile.photoSrc
+    ? await compressDataUrlIfNeeded(data.profile.photoSrc, 560)
+    : '';
+
+  const normalizedData: PortfolioData = {
+    ...data,
+    profile: {
+      ...data.profile,
+      photoSrc: compressedPhoto || null
+    }
+  };
+
+  const profilePayload = buildFirestoreProfilePayload(normalizedData.profile, compressedPhoto);
+  const contentPayload = buildFirestoreContentPayload(normalizedData);
+
+  const profileRef = doc(db, 'portfolio_profile', 'main');
+  try {
+    const existingProfile = await getDoc(profileRef);
+    if (existingProfile.exists()) {
+      await updateDoc(profileRef, {
+        ...profilePayload,
+        updatedAt: serverTimestamp(),
+        updatedBy: uid
+      });
+    } else {
+      await setDoc(profileRef, {
+        ...profilePayload,
+        createdAt: serverTimestamp(),
+        createdBy: uid,
+        updatedAt: serverTimestamp(),
+        updatedBy: uid
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, PROFILE_DOC_PATH);
+  }
+
+  const contentRef = doc(db, 'portfolio_content', 'main');
+  try {
+    const existingContent = await getDoc(contentRef);
+    if (existingContent.exists()) {
+      await updateDoc(contentRef, {
+        ...contentPayload,
+        updatedAt: serverTimestamp(),
+        updatedBy: uid
+      });
+    } else {
+      await setDoc(contentRef, {
+        ...contentPayload,
+        createdAt: serverTimestamp(),
+        createdBy: uid,
+        updatedAt: serverTimestamp(),
+        updatedBy: uid
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, CONTENT_DOC_PATH);
+  }
+
+  savePortfolioData(normalizedData);
+  return normalizedData;
+}
+
+export async function resetPortfolioInCloud(): Promise<PortfolioData> {
+  const profileRef = doc(db, 'portfolio_profile', 'main');
+  const contentRef = doc(db, 'portfolio_content', 'main');
+
+  try {
+    await deleteDoc(profileRef);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, PROFILE_DOC_PATH);
+  }
+
+  try {
+    await deleteDoc(contentRef);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, CONTENT_DOC_PATH);
+  }
+
+  return clearPortfolioData();
+}
+

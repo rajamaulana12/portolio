@@ -1,0 +1,240 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // =========================================================================
+    // 1. GLOBAL SAFETY NET (Default Deny)
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // 2. REUSABLE PRIMITIVES & IDENTITY HELPERS
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'maulanaraja143@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    // =========================================================================
+    // 3. VALIDATION BLUEPRINTS
+    // =========================================================================
+    function isValidPortfolioProfile(data) {
+      return data.keys().hasAll([
+          'fullName', 'monogram', 'profession', 'institution', 'studyProgram',
+          'location', 'status', 'contactEmail', 'photoSrc', 'rotatingRoles',
+          'heroBio', 'aboutIntro', 'aboutStory', 'focusArea',
+          'githubUrl', 'linkedinUrl', 'instagramUrl',
+          'createdAt', 'createdBy', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'fullName', 'monogram', 'profession', 'institution', 'studyProgram',
+          'location', 'status', 'contactEmail', 'photoSrc', 'rotatingRoles',
+          'heroBio', 'aboutIntro', 'aboutStory', 'focusArea',
+          'githubUrl', 'linkedinUrl', 'instagramUrl',
+          'createdAt', 'createdBy', 'updatedAt', 'updatedBy'
+        ])
+        && isNonEmptyString(data.fullName, 120)
+        && isNonEmptyString(data.monogram, 4)
+        && isNonEmptyString(data.profession, 160)
+        && isNonEmptyString(data.institution, 160)
+        && isOptionalString(data.studyProgram, 160)
+        && isNonEmptyString(data.location, 120)
+        && isNonEmptyString(data.status, 80)
+        && isNonEmptyString(data.contactEmail, 160)
+        && isOptionalString(data.photoSrc, 450000)
+        && data.rotatingRoles is list
+        && data.rotatingRoles.size() <= 10
+        && (data.rotatingRoles.size() == 0 || isNonEmptyString(data.rotatingRoles[0], 60))
+        && isNonEmptyString(data.heroBio, 800)
+        && isNonEmptyString(data.aboutIntro, 2000)
+        && isOptionalString(data.aboutStory, 2000)
+        && isNonEmptyString(data.focusArea, 120)
+        && isOptionalString(data.githubUrl, 300)
+        && isOptionalString(data.linkedinUrl, 300)
+        && isOptionalString(data.instagramUrl, 300)
+        && data.createdAt is timestamp
+        && isNonEmptyString(data.createdBy, 128)
+        && data.updatedAt is timestamp
+        && isNonEmptyString(data.updatedBy, 128);
+    }
+
+    function isValidSkillItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'name', 'category', 'level', 'iconKey', 'accent', 'badgeColor', 'description'])
+        && item.keys().hasOnly(['id', 'name', 'category', 'level', 'iconKey', 'accent', 'badgeColor', 'description'])
+        && isValidId(item.id)
+        && isNonEmptyString(item.name, 80)
+        && isNonEmptyString(item.category, 80)
+        && item.level is number && item.level >= 1 && item.level <= 100
+        && isNonEmptyString(item.iconKey, 40)
+        && isNonEmptyString(item.accent, 120)
+        && isNonEmptyString(item.badgeColor, 160)
+        && isOptionalString(item.description, 500);
+    }
+
+    function isValidProjectItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'title', 'category', 'shortDesc', 'fullDesc', 'technologies', 'features', 'demoUrl', 'repoUrl', 'previewStyle'])
+        && item.keys().hasOnly(['id', 'title', 'category', 'shortDesc', 'fullDesc', 'technologies', 'features', 'demoUrl', 'repoUrl', 'previewStyle'])
+        && isValidId(item.id)
+        && isNonEmptyString(item.title, 160)
+        && isNonEmptyString(item.category, 80)
+        && isOptionalString(item.shortDesc, 600)
+        && isOptionalString(item.fullDesc, 2000)
+        && item.technologies is list && item.technologies.size() <= 15
+        && (item.technologies.size() == 0 || isNonEmptyString(item.technologies[0], 60))
+        && item.features is list && item.features.size() <= 15
+        && (item.features.size() == 0 || isNonEmptyString(item.features[0], 300))
+        && isOptionalString(item.demoUrl, 300)
+        && isOptionalString(item.repoUrl, 300)
+        && item.previewStyle is map
+        && item.previewStyle.keys().hasAll(['gradient', 'iconKey', 'accentHex', 'tagLabel'])
+        && item.previewStyle.keys().hasOnly(['gradient', 'iconKey', 'accentHex', 'tagLabel'])
+        && isNonEmptyString(item.previewStyle.gradient, 160)
+        && isNonEmptyString(item.previewStyle.iconKey, 40)
+        && isNonEmptyString(item.previewStyle.accentHex, 20)
+        && isOptionalString(item.previewStyle.tagLabel, 80);
+    }
+
+    function isValidEducationItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'level', 'period', 'institution', 'degree', 'location', 'status', 'description', 'courses'])
+        && item.keys().hasOnly(['id', 'level', 'period', 'institution', 'degree', 'location', 'status', 'description', 'courses'])
+        && isValidId(item.id)
+        && item.level in ['SD', 'SMP', 'SMA / SMK', 'Perguruan Tinggi']
+        && isOptionalString(item.period, 80)
+        && isNonEmptyString(item.institution, 160)
+        && isOptionalString(item.degree, 160)
+        && isOptionalString(item.location, 120)
+        && isOptionalString(item.status, 80)
+        && isOptionalString(item.description, 1500)
+        && item.courses is list && item.courses.size() <= 20
+        && (item.courses.size() == 0 || isNonEmptyString(item.courses[0], 100));
+    }
+
+    function isValidPortfolioContent(data) {
+      return data.keys().hasAll(['skills', 'projects', 'education', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['skills', 'projects', 'education', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && data.skills is list && data.skills.size() <= 30
+        && (data.skills.size() == 0 || isValidSkillItem(data.skills[0]))
+        && data.projects is list && data.projects.size() <= 30
+        && (data.projects.size() == 0 || isValidProjectItem(data.projects[0]))
+        && data.education is list && data.education.size() <= 20
+        && (data.education.size() == 0 || isValidEducationItem(data.education[0]))
+        && data.createdAt is timestamp
+        && isNonEmptyString(data.createdBy, 128)
+        && data.updatedAt is timestamp
+        && isNonEmptyString(data.updatedBy, 128);
+    }
+
+    // =========================================================================
+    // 4. COLLECTION RULES
+    // =========================================================================
+
+    // Public portfolio profile singleton ('main')
+    match /portfolio_profile/{profileId} {
+      allow get: if isValidId(profileId) && profileId == 'main';
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(profileId)
+        && profileId == 'main'
+        && isValidPortfolioProfile(incoming())
+        && isAdmin()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid;
+      allow update: if isSignedIn()
+        && isValidId(profileId)
+        && profileId == 'main'
+        && isValidPortfolioProfile(incoming())
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'monogram', 'profession', 'institution', 'studyProgram',
+          'location', 'status', 'contactEmail', 'photoSrc', 'rotatingRoles',
+          'heroBio', 'aboutIntro', 'aboutStory', 'focusArea',
+          'githubUrl', 'linkedinUrl', 'instagramUrl', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if isSignedIn() && isValidId(profileId) && profileId == 'main' && isAdmin();
+    }
+
+    // Public portfolio content singleton ('main': skills, projects, education)
+    match /portfolio_content/{contentId} {
+      allow get: if isValidId(contentId) && contentId == 'main';
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(contentId)
+        && contentId == 'main'
+        && isValidPortfolioContent(incoming())
+        && isAdmin()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid;
+      allow update: if isSignedIn()
+        && isValidId(contentId)
+        && contentId == 'main'
+        && isValidPortfolioContent(incoming())
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'skills', 'projects', 'education', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if isSignedIn() && isValidId(contentId) && contentId == 'main' && isAdmin();
+    }
+
+    // Protected admin allowlist (strictly owner/admin get, no client writes)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Connection check document used on app startup
+    match /test/{testId} {
+      allow get: if isValidId(testId) && testId == 'connection';
+      allow list, write: if false;
+    }
+  }
+}

@@ -38,6 +38,7 @@ import {
   Printer,
   Languages
 } from 'lucide-react';
+import type { User as FirebaseUser } from 'firebase/auth';
 import AdminPage from './components/AdminPage';
 import {
   EDUCATION_LEVEL_LABELS,
@@ -48,15 +49,24 @@ import {
   type Language
 } from './data/i18n';
 import {
-  clearPortfolioData,
+  hasCustomLocalPortfolioData,
   loadPortfolioData,
   PROJECT_ICON_MAP,
-  savePortfolioData,
+  resetPortfolioInCloud,
+  savePortfolioToCloud,
   SKILL_ICON_MAP,
+  subscribeToCloudPortfolio,
+  type CloudSyncStatus,
   type PortfolioData,
   type ProfileData,
   type ProjectItem
 } from './data/portfolioStore';
+import {
+  checkIsAuthorizedAdmin,
+  signInAdminWithGoogle,
+  signOutAdmin,
+  subscribeToAuth
+} from './lib/firebase';
 
 interface ToastMessage {
   title: string;
@@ -594,6 +604,15 @@ export default function App() {
   const [portfolioData, setPortfolioData] = useState<PortfolioData>(() => loadPortfolioData());
   const [isAdminMode, setIsAdminMode] = useState(() => checkIsAdminRoute());
   const [lang, setLang] = useState<Language>(() => loadLanguage());
+  const [cloudStatus, setCloudStatus] = useState<CloudSyncStatus>({
+    cloudLoaded: false,
+    hasCloudData: false
+  });
+  const [hasUnsyncedLocal, setHasUnsyncedLocal] = useState(() => hasCustomLocalPortfolioData());
+  const [authUser, setAuthUser] = useState<FirebaseUser | null>(null);
+  const [isAuthChecking, setIsAuthChecking] = useState(true);
+  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [isSavingCloud, setIsSavingCloud] = useState(false);
 
   // State Tema (Default: Dark Mode)
   const [isDark, setIsDark] = useState(true);
@@ -658,10 +677,63 @@ export default function App() {
     };
   }, []);
 
+  // Sinkronisasi Real-Time dari Firestore Cloud (agar perubahan langsung muncul di HP & perangkat lain)
+  useEffect(() => {
+    const unsubscribe = subscribeToCloudPortfolio(
+      (cloudData, status) => {
+        setPortfolioData(cloudData);
+        setCloudStatus(status);
+        setHasUnsyncedLocal(hasCustomLocalPortfolioData());
+      },
+      (err) => {
+        console.error('Cloud portfolio sync error:', err);
+      }
+    );
+    return () => unsubscribe();
+  }, []);
+
+  // Pantau status login Google Auth untuk halaman Admin
+  useEffect(() => {
+    const unsubscribe = subscribeToAuth(async (user) => {
+      setAuthUser(user);
+      if (user) {
+        const allowed = await checkIsAuthorizedAdmin(user);
+        setIsAuthorized(allowed);
+      } else {
+        setIsAuthorized(false);
+      }
+      setIsAuthChecking(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
   const exitAdminPage = () => {
     setIsAdminMode(false);
     window.history.pushState(null, '', '/');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSignInAdmin = async () => {
+    try {
+      const user = await signInAdminWithGoogle();
+      const allowed = await checkIsAuthorizedAdmin(user);
+      setIsAuthorized(allowed);
+      if (allowed) {
+        triggerToast(t.toast.authSignedInTitle, user.email || '');
+      }
+    } catch {
+      triggerToast(t.toast.authErrorTitle, t.toast.authErrorSubtitle);
+    }
+  };
+
+  const handleSignOutAdmin = async () => {
+    try {
+      await signOutAdmin();
+      setIsAuthorized(false);
+      triggerToast(t.toast.authSignedOutTitle, '');
+    } catch {
+      // Ignore sign-out errors
+    }
   };
 
   // 1. Efek Loading Screen Awal (~950ms)
@@ -748,23 +820,59 @@ export default function App() {
     triggerToast(nextToast.langChangedTitle, nextToast.langChangedSubtitle);
   };
 
-  // Simpan Data dari Admin Page
-  const handleSavePortfolioData = (
+  // Simpan Data dari Admin Page ke Firestore Cloud + Cache Lokal
+  const handleSavePortfolioData = async (
     nextData: PortfolioData,
     message: string = t.toast.savedDefault
   ) => {
-    setPortfolioData(nextData);
-    const ok = savePortfolioData(nextData);
-    triggerToast(
-      ok ? message : t.toast.savedTempTitle,
-      ok ? t.toast.savedSubtitle : t.toast.savedTempSubtitle
-    );
+    if (!authUser || !isAuthorized) {
+      triggerToast(t.toast.savedTempTitle, t.toast.savedTempSubtitle);
+      return;
+    }
+
+    setIsSavingCloud(true);
+    try {
+      const saved = await savePortfolioToCloud(nextData, authUser.uid);
+      setPortfolioData(saved);
+      setCloudStatus({ cloudLoaded: true, hasCloudData: true });
+      triggerToast(message, t.toast.savedSubtitle);
+    } catch {
+      triggerToast(t.toast.savedTempTitle, t.toast.savedTempSubtitle);
+    } finally {
+      setIsSavingCloud(false);
+    }
   };
 
-  const handleResetDefaultData = () => {
-    const defaults = clearPortfolioData();
-    setPortfolioData(defaults);
-    triggerToast(t.toast.resetTitle, t.toast.resetSubtitle);
+  const handleSyncLocalToCloud = async () => {
+    if (!authUser || !isAuthorized) return;
+    const localSnapshot = loadPortfolioData();
+    setIsSavingCloud(true);
+    try {
+      const saved = await savePortfolioToCloud(localSnapshot, authUser.uid);
+      setPortfolioData(saved);
+      setCloudStatus({ cloudLoaded: true, hasCloudData: true });
+      triggerToast(t.toast.syncLocalDoneTitle, t.toast.syncLocalDoneSubtitle);
+    } catch {
+      triggerToast(t.toast.savedTempTitle, t.toast.savedTempSubtitle);
+    } finally {
+      setIsSavingCloud(false);
+    }
+  };
+
+  const handleResetDefaultData = async () => {
+    if (!authUser || !isAuthorized) return;
+    setIsSavingCloud(true);
+    try {
+      const defaults = await resetPortfolioInCloud();
+      setPortfolioData(defaults);
+      setCloudStatus({ cloudLoaded: true, hasCloudData: false });
+      setHasUnsyncedLocal(false);
+      triggerToast(t.toast.resetTitle, t.toast.resetSubtitle);
+    } catch {
+      triggerToast(t.toast.savedTempTitle, t.toast.savedTempSubtitle);
+    } finally {
+      setIsSavingCloud(false);
+    }
   };
 
   // Smooth Scroll Handler
@@ -912,6 +1020,15 @@ ${projects
           data={portfolioData}
           isDark={isDark}
           lang={lang}
+          authUser={authUser}
+          isAuthChecking={isAuthChecking}
+          isAuthorized={isAuthorized}
+          hasCloudData={cloudStatus.hasCloudData}
+          hasUnsyncedLocal={hasUnsyncedLocal}
+          isSavingCloud={isSavingCloud}
+          onSignIn={handleSignInAdmin}
+          onSignOut={handleSignOutAdmin}
+          onSyncLocalToCloud={handleSyncLocalToCloud}
           onToggleTheme={() => setIsDark(!isDark)}
           onToggleLang={handleToggleLanguage}
           onSave={handleSavePortfolioData}

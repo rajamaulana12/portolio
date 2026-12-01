@@ -460,14 +460,20 @@ export const UI_TEXT = {
       contactSentTitle: 'Pesan berhasil dikirim!',
       contactSentSubtitle: (name: string) =>
         `Terima kasih ${name}, saya akan segera membalas pesan Anda.`,
-      savedDefault: 'Perubahan disimpan!',
-      savedSubtitle: 'Semua pembaruan langsung tampil di website.',
-      savedTempTitle: 'Tersimpan sementara',
-      savedTempSubtitle: 'Penyimpanan lokal browser penuh.',
-      resetTitle: 'Data dikembalikan ke default',
-      resetSubtitle: 'Seluruh konten telah direset.',
+      savedDefault: 'Tersimpan ke Cloud!',
+      savedSubtitle: 'Perubahan otomatis tampil di HP & semua perangkat.',
+      savedTempTitle: 'Gagal menyimpan ke Cloud',
+      savedTempSubtitle: 'Periksa koneksi atau izin akun admin Anda.',
+      resetTitle: 'Data Cloud dikembalikan ke default',
+      resetSubtitle: 'Seluruh konten di semua perangkat telah direset.',
       langChangedTitle: 'Bahasa diubah ke Indonesia',
-      langChangedSubtitle: 'Seluruh tampilan kini menggunakan Bahasa Indonesia.'
+      langChangedSubtitle: 'Seluruh tampilan kini menggunakan Bahasa Indonesia.',
+      authSignedInTitle: 'Berhasil masuk sebagai Admin',
+      authSignedOutTitle: 'Anda telah keluar dari Admin',
+      authErrorTitle: 'Gagal masuk dengan Google',
+      authErrorSubtitle: 'Pastikan popup login tidak diblokir browser.',
+      syncLocalDoneTitle: 'Data lokal berhasil disinkronkan ke Cloud!',
+      syncLocalDoneSubtitle: 'Sekarang buka link portofolio di HP untuk melihat pembaruan.'
     },
     admin: {
       backToSite: 'Kembali ke Website',
@@ -477,6 +483,26 @@ export const UI_TEXT = {
       resetBtn: 'Reset Default',
       confirmResetBtn: 'Ya, Reset',
       cancelBtn: 'Batal',
+      cloudSynced: 'Cloud Sync Aktif',
+      cloudNotSyncedYet: 'Belum Ada Data Cloud',
+      signOutBtn: 'Keluar',
+      savingLabel: 'Menyimpan ke Cloud...',
+      auth: {
+        badge: 'Akses Admin Terlindungi',
+        title: 'Masuk ke Panel Admin',
+        subtitle:
+          'Silakan login dengan akun Google pemilik agar setiap perubahan langsung tersinkronisasi ke Cloud dan muncul di HP maupun perangkat lain.',
+        googleBtn: 'Masuk dengan Google',
+        checking: 'Memeriksa sesi admin...',
+        unauthorizedTitle: 'Akun Tidak Memiliki Izin Admin',
+        unauthorizedDesc:
+          'Email yang Anda gunakan saat ini belum terdaftar sebagai admin portofolio. Silakan keluar dan masuk menggunakan akun Google pemilik.',
+        switchAccountBtn: 'Ganti Akun Google',
+        localBannerTitle: 'Data Perubahan Lokal Ditemukan di Browser Ini',
+        localBannerDesc:
+          'Anda sebelumnya sudah mengubah data atau foto secara lokal di browser ini, namun belum tersimpan di Cloud sehingga belum muncul di HP. Klik tombol di samping untuk menyinkronkannya ke Cloud sekarang.',
+        syncLocalBtn: 'Sinkronkan ke Cloud Sekarang'
+      },
       tabs: {
         profile: 'Profil & Foto',
         skills: 'Keahlian',
@@ -486,7 +512,7 @@ export const UI_TEXT = {
       profile: {
         photoTitle: 'Foto Profil Hero',
         photoDesc:
-          'Foto yang Anda unggah di sini akan langsung menggantikan avatar bawaan di halaman utama website.',
+          'Foto dikompresi otomatis dan disimpan ke Cloud agar langsung muncul di HP maupun komputer lain.',
         noPhoto: 'Belum ada foto diunggah (menampilkan avatar SVG bawaan)',
         changePhoto: 'Ganti Foto',
         addPhoto: 'Tambah Foto',
@@ -733,14 +759,20 @@ export const UI_TEXT = {
       contactSentTitle: 'Message sent!',
       contactSentSubtitle: (name: string) =>
         `Thank you ${name}, I will get back to you soon.`,
-      savedDefault: 'Changes saved!',
-      savedSubtitle: 'All updates are now live on the website.',
-      savedTempTitle: 'Temporarily saved',
-      savedTempSubtitle: 'Browser local storage is full.',
-      resetTitle: 'Data restored to defaults',
-      resetSubtitle: 'All content has been reset.',
+      savedDefault: 'Saved to Cloud!',
+      savedSubtitle: 'Updates now sync automatically to mobile and all devices.',
+      savedTempTitle: 'Failed to save to Cloud',
+      savedTempSubtitle: 'Please check your connection or admin permissions.',
+      resetTitle: 'Cloud data restored to defaults',
+      resetSubtitle: 'All content across devices has been reset.',
       langChangedTitle: 'Language switched to English',
-      langChangedSubtitle: 'The interface is now displayed in English.'
+      langChangedSubtitle: 'The interface is now displayed in English.',
+      authSignedInTitle: 'Signed in as Admin',
+      authSignedOutTitle: 'Signed out from Admin',
+      authErrorTitle: 'Google Sign-In Failed',
+      authErrorSubtitle: 'Please make sure browser popups are allowed.',
+      syncLocalDoneTitle: 'Local data synced to Cloud!',
+      syncLocalDoneSubtitle: 'Open your portfolio link on mobile now to see the updates.'
     },
     admin: {
       backToSite: 'Back to Website',
@@ -750,6 +782,26 @@ export const UI_TEXT = {
       resetBtn: 'Reset Default',
       confirmResetBtn: 'Yes, Reset',
       cancelBtn: 'Cancel',
+      cloudSynced: 'Cloud Sync Active',
+      cloudNotSyncedYet: 'Not Synced to Cloud Yet',
+      signOutBtn: 'Sign Out',
+      savingLabel: 'Saving to Cloud...',
+      auth: {
+        badge: 'Protected Admin Access',
+        title: 'Sign In to Admin Panel',
+        subtitle:
+          'Sign in with the owner Google account so every edit syncs directly to the Cloud and appears on mobile and all other devices.',
+        googleBtn: 'Sign in with Google',
+        checking: 'Checking admin session...',
+        unauthorizedTitle: 'Account Not Authorized',
+        unauthorizedDesc:
+          'The Google account currently signed in is not authorized to edit this portfolio. Please sign out and sign in with the owner account.',
+        switchAccountBtn: 'Switch Google Account',
+        localBannerTitle: 'Unsynced Local Browser Changes Detected',
+        localBannerDesc:
+          'You previously edited data or uploaded a photo locally in this browser, so it does not appear on mobile yet. Click the button to sync it to the Cloud now.',
+        syncLocalBtn: 'Sync Local Data to Cloud'
+      },
       tabs: {
         profile: 'Profile & Photo',
         skills: 'Skills',
@@ -759,7 +811,7 @@ export const UI_TEXT = {
       profile: {
         photoTitle: 'Hero Profile Photo',
         photoDesc:
-          'Any photo uploaded here will immediately replace the default avatar on the homepage.',
+          'Uploaded photos are automatically compressed and saved to the Cloud so they load quickly on mobile and desktop.',
         noPhoto: 'No photo uploaded yet (displaying default SVG avatar)',
         changePhoto: 'Change Photo',
         addPhoto: 'Add Photo',

@@ -1,0 +1,241 @@
+{
+  "entities": {
+    "PortfolioProfile": {
+      "title": "PortfolioProfile",
+      "description": "Public portfolio identity, bio, photo, and social links managed by the portfolio owner.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the portfolio owner."
+        },
+        "monogram": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4,
+          "description": "Short initials shown in navbar and loading screen."
+        },
+        "profession": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Primary title or academic role."
+        },
+        "institution": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Current university or organization."
+        },
+        "studyProgram": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Study program or department."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "City and country shown on portfolio."
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Availability badge text."
+        },
+        "contactEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Public contact email displayed on the portfolio contact card."
+        },
+        "photoSrc": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 450000,
+          "description": "Compressed data URL for the hero profile photo, or empty string when using default SVG avatar."
+        },
+        "rotatingRoles": {
+          "type": "array",
+          "description": "Up to 10 rotating typewriter role labels."
+        },
+        "heroBio": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800,
+          "description": "Short bio paragraph in the hero section."
+        },
+        "aboutIntro": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "First paragraph in the About section."
+        },
+        "aboutStory": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000,
+          "description": "Second paragraph in the About section."
+        },
+        "focusArea": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Primary focus area summary."
+        },
+        "githubUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Public GitHub profile URL."
+        },
+        "linkedinUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Public LinkedIn profile URL."
+        },
+        "instagramUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Public Instagram profile URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the document was created."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the admin who created the profile document."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the admin who performed the latest update."
+        }
+      },
+      "required": [
+        "fullName",
+        "monogram",
+        "profession",
+        "institution",
+        "studyProgram",
+        "location",
+        "status",
+        "contactEmail",
+        "photoSrc",
+        "rotatingRoles",
+        "heroBio",
+        "aboutIntro",
+        "aboutStory",
+        "focusArea",
+        "githubUrl",
+        "linkedinUrl",
+        "instagramUrl",
+        "createdAt",
+        "createdBy",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "PortfolioContent": {
+      "title": "PortfolioContent",
+      "description": "Public lists of portfolio skills, projects, and education history.",
+      "type": "object",
+      "properties": {
+        "skills": {
+          "type": "array",
+          "description": "Bounded list (max 30) of technical skills."
+        },
+        "projects": {
+          "type": "array",
+          "description": "Bounded list (max 30) of portfolio projects."
+        },
+        "education": {
+          "type": "array",
+          "description": "Bounded list (max 20) of education entries from elementary school to university."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the document was created."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the admin who created the content document."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the admin who performed the latest update."
+        }
+      },
+      "required": [
+        "skills",
+        "projects",
+        "education",
+        "createdAt",
+        "createdBy",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Optional explicit admin registry document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Admin email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "maxLength": 20,
+          "description": "Assigned role."
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/portfolio_profile/{profileId}": {
+      "schema": { "$ref": "#/entities/PortfolioProfile" },
+      "description": "Stores the singleton 'main' public portfolio profile and compressed photo."
+    },
+    "/portfolio_content/{contentId}": {
+      "schema": { "$ref": "#/entities/PortfolioContent" },
+      "description": "Stores the singleton 'main' lists of skills, projects, and education items."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Protected admin role lookup documents."
+    }
+  }
+}
