@@ -1670,23 +1670,18 @@ export default function App() {
                           className="p-6 h-full flex flex-col justify-between group"
                         >
                           <div>
-                            <div className="flex items-center justify-between gap-3 mb-4">
-                              <div className="flex items-center gap-3">
-                                <div
-                                  className={`w-11 h-11 rounded-xl border flex items-center justify-center transition-transform duration-300 group-hover:scale-110 ${skill.badgeColor}`}
-                                >
-                                  <SkillIcon className="w-5 h-5" />
-                                </div>
-                                <div>
-                                  <h3 className="text-lg font-bold">{skill.name}</h3>
-                                  <span className="text-xs font-mono text-slate-400">
-                                    {skill.category}
-                                  </span>
-                                </div>
+                            <div className="flex items-center gap-3 mb-4">
+                              <div
+                                className={`w-11 h-11 rounded-xl border flex items-center justify-center transition-transform duration-300 group-hover:scale-110 ${skill.badgeColor}`}
+                              >
+                                <SkillIcon className="w-5 h-5" />
                               </div>
-                              <span className="text-sm font-mono font-bold text-blue-400">
-                                {skill.level}%
-                              </span>
+                              <div>
+                                <h3 className="text-lg font-bold">{skill.name}</h3>
+                                <span className="text-xs font-mono text-slate-400">
+                                  {skill.category}
+                                </span>
+                              </div>
                             </div>
 
                             <p
@@ -1698,18 +1693,9 @@ export default function App() {
                             </p>
                           </div>
 
-                          <div>
-                            <div
-                              className={`w-full h-2 rounded-full overflow-hidden ${
-                                isDark ? 'bg-slate-800' : 'bg-slate-200'
-                              }`}
-                            >
-                              <div
-                                className={`h-full rounded-full bg-gradient-to-r ${skill.accent} transition-all duration-1000`}
-                                style={{ width: `${skill.level}%` }}
-                              />
-                            </div>
-                          </div>
+                          <div
+                            className={`h-1 w-14 rounded-full bg-gradient-to-r ${skill.accent} opacity-80`}
+                          />
                         </InteractiveCard>
                       </RevealOnScroll>
                     );

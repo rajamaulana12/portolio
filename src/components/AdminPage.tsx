@@ -1573,28 +1573,15 @@ export default function AdminPage({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={labelCls}>{t.skills.category}</label>
-                  <input
-                    type="text"
-                    placeholder={t.skills.categoryPlaceholder}
-                    className={inputCls}
-                    value={skillCategory}
-                    onChange={(e) => setSkillCategory(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>{t.skills.level}</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={100}
-                    className={inputCls}
-                    value={skillLevel}
-                    onChange={(e) => setSkillLevel(Number(e.target.value))}
-                  />
-                </div>
+              <div>
+                <label className={labelCls}>{t.skills.category}</label>
+                <input
+                  type="text"
+                  placeholder={t.skills.categoryPlaceholder}
+                  className={inputCls}
+                  value={skillCategory}
+                  onChange={(e) => setSkillCategory(e.target.value)}
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1669,12 +1656,7 @@ export default function AdminPage({
                           <Icon className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <div className="font-bold text-sm truncate">
-                            {skill.name}{' '}
-                            <span className="font-mono text-xs text-blue-400 ml-1">
-                              {skill.level}%
-                            </span>
-                          </div>
+                          <div className="font-bold text-sm truncate">{skill.name}</div>
                           <div className="text-xs text-slate-400 truncate">
                             {skill.category} · {skill.description}
                           </div>

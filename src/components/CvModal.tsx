@@ -305,21 +305,16 @@ export default function CvModal({
                     <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 pb-1 border-b border-slate-700/80">
                       {tCv.skillsLabel}
                     </h4>
-                    <div className="space-y-2.5">
+                    <div className="space-y-2">
                       {skills.map((skill) => (
-                        <div key={skill.id} className="space-y-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-medium text-slate-100">{skill.name}</span>
-                            <span className="font-mono tabular-nums text-slate-400">
-                              {skill.level}%
-                            </span>
-                          </div>
-                          <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
-                            <div
-                              className="h-full rounded-full"
-                              style={{ width: `${skill.level}%`, backgroundColor: palette.hex }}
-                            />
-                          </div>
+                        <div
+                          key={skill.id}
+                          className="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-800/70"
+                        >
+                          <span className="font-medium text-slate-100">{skill.name}</span>
+                          <span className="text-[11px] text-slate-400 shrink-0">
+                            {skill.category}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -511,10 +506,8 @@ export default function CvModal({
                   >
                     {tCv.docSkills}
                   </h4>
-                  <p className="text-xs text-slate-700 leading-relaxed tabular-nums">
-                    {skills
-                      .map((s) => `${s.name} (${s.category}, ${s.level}%)`)
-                      .join('  ·  ')}
+                  <p className="text-xs text-slate-700 leading-relaxed">
+                    {skills.map((s) => `${s.name} (${s.category})`).join('  ·  ')}
                   </p>
                 </section>
 
@@ -683,21 +676,16 @@ export default function CvModal({
                       >
                         {tCv.skillsLabel}
                       </h4>
-                      <div className="space-y-2.5">
+                      <div className="space-y-2">
                         {skills.map((skill) => (
-                          <div key={skill.id} className="space-y-1">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-semibold text-slate-800">{skill.name}</span>
-                              <span className="font-mono tabular-nums text-slate-500">
-                                {skill.level}%
-                              </span>
-                            </div>
-                            <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
-                              <div
-                                className="h-full rounded-full"
-                                style={{ width: `${skill.level}%`, backgroundColor: palette.hex }}
-                              />
-                            </div>
+                          <div
+                            key={skill.id}
+                            className="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100"
+                          >
+                            <span className="font-semibold text-slate-800">{skill.name}</span>
+                            <span className="text-[11px] text-slate-500 shrink-0">
+                              {skill.category}
+                            </span>
                           </div>
                         ))}
                       </div>

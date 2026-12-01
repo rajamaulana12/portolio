@@ -128,7 +128,7 @@ ${profile.aboutIntro}
 
 ${t.docSkills}
 ------------------------------------------------------------
-${skills.map((s) => `- ${s.name} (${s.category}) - ${s.level}%`).join('\n')}
+${skills.map((s) => `- ${s.name} (${s.category})`).join('\n')}
 
 ${t.docEducation}
 ------------------------------------------------------------
@@ -270,17 +270,17 @@ export async function generateCvPdf(
       doc.setFontSize(8.5);
       doc.setTextColor(248, 250, 252);
       doc.text(sanitizePdfText(skill.name), sx, sy);
+
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
+      doc.setFontSize(7.6);
       doc.setTextColor(148, 163, 184);
-      doc.text(`${skill.level}%`, sx + sw, sy, { align: 'right' });
+      doc.text(sanitizePdfText(skill.category), sx + sw, sy, { align: 'right' });
       sy += 2.2;
 
-      doc.setFillColor(51, 65, 85);
-      doc.roundedRect(sx, sy, sw, 1.8, 0.8, 0.8, 'F');
-      doc.setFillColor(...palette.primaryRgb);
-      doc.roundedRect(sx, sy, Math.max(4, (sw * skill.level) / 100), 1.8, 0.8, 0.8, 'F');
-      sy += 5.5;
+      doc.setDrawColor(51, 65, 85);
+      doc.setLineWidth(0.25);
+      doc.line(sx, sy, sx + sw, sy);
+      sy += 4.5;
     });
 
     // Main Column (Right)
@@ -525,7 +525,7 @@ export async function generateCvPdf(
     // Skills
     sectionTitle(t.docSkills);
     const skillText = skills
-      .map((s) => `${sanitizePdfText(s.name)} (${sanitizePdfText(s.category)}, ${s.level}%)`)
+      .map((s) => `${sanitizePdfText(s.name)} (${sanitizePdfText(s.category)})`)
       .join('  |  ');
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
@@ -751,16 +751,15 @@ export async function generateCvPdf(
       doc.text(sanitizePdfText(skill.name), rightX, ry);
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.8);
+      doc.setFontSize(7.6);
       doc.setTextColor(100, 116, 139);
-      doc.text(`${skill.level}%`, rightX + rightW, ry, { align: 'right' });
+      doc.text(sanitizePdfText(skill.category), rightX + rightW, ry, { align: 'right' });
       ry += 2.2;
 
-      doc.setFillColor(226, 232, 240);
-      doc.roundedRect(rightX, ry, rightW, 1.8, 0.8, 0.8, 'F');
-      doc.setFillColor(...palette.primaryRgb);
-      doc.roundedRect(rightX, ry, Math.max(4, (rightW * skill.level) / 100), 1.8, 0.8, 0.8, 'F');
-      ry += 6;
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.25);
+      doc.line(rightX, ry, rightX + rightW, ry);
+      ry += 4.5;
     });
   }
 
