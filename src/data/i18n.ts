@@ -333,6 +333,7 @@ export const UI_TEXT = {
       skills: 'Keahlian',
       projects: 'Proyek',
       education: 'Pendidikan',
+      certificates: 'Sertifikat',
       contact: 'Kontak',
       portfolioSubtitle: 'Portofolio IT',
       downloadCv: 'Unduh CV',
@@ -404,6 +405,21 @@ export const UI_TEXT = {
       heading: 'Riwayat Pendidikan',
       subtitle: 'Perjalanan pendidikan dari sekolah dasar hingga perguruan tinggi di bidang Teknologi Informasi.'
     },
+    certificates: {
+      eyebrow: 'Sertifikat & Lisensi',
+      heading: 'Sertifikat & Pencapaian',
+      subtitle:
+        'Bukti kompetensi, pelatihan profesional, dan sertifikasi yang telah diselesaikan.',
+      filterAll: 'Semua',
+      viewBtn: 'Lihat Sertifikat',
+      verifyBtn: 'Verifikasi Kredensial',
+      credentialLabel: 'ID Kredensial',
+      noImageLabel: 'Sertifikat Resmi',
+      emptyTitle: 'Belum Ada Sertifikat yang Diunggah',
+      emptyDesc:
+        'Sertifikat pelatihan atau penghargaan yang ditambahkan melalui panel admin akan tampil di sini.',
+      modalCloseAria: 'Tutup pratinjau sertifikat'
+    },
     contact: {
       eyebrow: 'Kontak',
       heading: 'Mari Terhubung & Berkolaborasi',
@@ -432,10 +448,33 @@ export const UI_TEXT = {
     },
     cvModal: {
       badge: 'Curriculum Vitae',
+      modalTitle: 'Preview & Unduh CV',
       closeAria: 'Tutup modal CV',
+      templateLabel: 'Pilih Template',
+      accentLabel: 'Warna Aksen',
+      formatLabel: 'Format Unduhan',
+      templates: {
+        modernSidebar: 'Modern Sidebar',
+        minimalistAts: 'Minimalis ATS',
+        cobaltHeader: 'Eksekutif Header'
+      },
+      accents: {
+        cobalt: 'Biru Kobalt',
+        emerald: 'Hijau Emerald',
+        slate: 'Abu Elegan'
+      },
+      formats: {
+        pdf: 'PDF (Rekomendasi)',
+        txt: 'TXT (Teks Polos)'
+      },
       educationLabel: 'Pendidikan',
       skillsLabel: 'Keahlian Teknis',
-      downloadBtn: 'Unduh File CV (.txt / Dokumen)',
+      contactLabel: 'Kontak',
+      linksLabel: 'Tautan',
+      focusLabel: 'Fokus Keahlian',
+      downloadPdfBtn: 'Unduh PDF',
+      downloadTxtBtn: 'Unduh TXT',
+      generatingPdf: 'Membuat PDF...',
       printBtn: 'Cetak',
       docTitle: 'CURRICULUM VITAE',
       docName: 'Nama',
@@ -445,7 +484,7 @@ export const UI_TEXT = {
       docEmail: 'Email',
       docProfileSummary: 'RINGKASAN PROFIL',
       docSkills: 'KEAHLIAN TEKNIS',
-      docEducation: 'PENDIDIKAN',
+      docEducation: 'RIWAYAT PENDIDIKAN',
       docProjects: 'PROYEK UNGGULAN',
       docEducationFallback: 'Pendidikan'
     },
@@ -507,7 +546,8 @@ export const UI_TEXT = {
         profile: 'Profil & Foto',
         skills: 'Keahlian',
         projects: 'Proyek',
-        education: 'Pendidikan'
+        education: 'Pendidikan',
+        certificates: 'Sertifikat'
       },
       profile: {
         photoTitle: 'Foto Profil Hero',
@@ -597,11 +637,39 @@ export const UI_TEXT = {
         moveUpTitle: 'Pindah ke atas',
         moveDownTitle: 'Pindah ke bawah'
       },
+      certificates: {
+        editTitle: 'Edit Sertifikat',
+        addTitle: 'Upload Sertifikat Baru',
+        imageLabel: 'Gambar Sertifikat (JPG / PNG / WebP)',
+        uploadBtn: 'Pilih Gambar Sertifikat',
+        changeBtn: 'Ganti Gambar',
+        removeBtn: 'Hapus Gambar',
+        imageHint: 'Maksimal 8 MB · Otomatis dikompresi agar tajam & ringan di HP.',
+        noImage: 'Belum ada gambar sertifikat dipilih',
+        title: 'Judul Sertifikat',
+        titlePlaceholder: 'Contoh: Belajar Dasar Pemrograman Web',
+        issuer: 'Penerbit / Penyelenggara',
+        issuerPlaceholder: 'Contoh: Dicoding Indonesia / Coursera / BNSP',
+        issueDate: 'Bulan / Tahun Terbit',
+        issueDatePlaceholder: 'Contoh: Maret 2025',
+        category: 'Kategori',
+        credentialId: 'ID Kredensial (Opsional)',
+        credentialIdPlaceholder: 'Contoh: JMZKV8123PN9',
+        credentialUrl: 'URL Verifikasi Sertifikat (Opsional)',
+        credentialUrlPlaceholder: 'https://...',
+        description: 'Deskripsi Singkat (Opsional)',
+        descPlaceholder: 'Ringkasan materi atau pencapaian sertifikat...',
+        saveBtn: 'Simpan Sertifikat',
+        addBtn: 'Upload & Simpan Sertifikat',
+        listTitle: 'Daftar Sertifikat',
+        emptyList: 'Belum ada sertifikat yang diunggah. Gunakan formulir di samping untuk menambahkan.'
+      },
       messages: {
         invalidFileTitle: 'Format tidak didukung',
         invalidFileDesc: 'Pilih file gambar JPG, PNG, atau WebP.',
         fileTooLargeTitle: 'Ukuran foto terlalu besar',
         fileTooLargeDesc: 'Gunakan gambar maksimal 4 MB.',
+        certTooLargeDesc: 'Gunakan gambar sertifikat maksimal 8 MB.',
         photoSaved: 'Foto profil berhasil ditambahkan dan disimpan!',
         photoRemoved: 'Foto profil dikembalikan ke avatar bawaan.',
         profileSaved: 'Data profil & foto berhasil disimpan!',
@@ -620,7 +688,13 @@ export const UI_TEXT = {
         eduUpdated: 'Riwayat pendidikan diperbarui!',
         eduAdded: 'Riwayat pendidikan ditambahkan!',
         eduDeleted: 'Riwayat pendidikan dihapus.',
-        eduMoved: 'Urutan riwayat pendidikan diperbarui.'
+        eduMoved: 'Urutan riwayat pendidikan diperbarui.',
+        certRequiredTitle: 'Data sertifikat belum lengkap',
+        certRequiredDesc: 'Judul sertifikat dan penerbit wajib diisi.',
+        certAdded: 'Sertifikat berhasil diunggah & disimpan ke Cloud!',
+        certUpdated: 'Sertifikat berhasil diperbarui!',
+        certDeleted: 'Sertifikat berhasil dihapus dari Cloud.',
+        certImageReady: 'Gambar sertifikat siap disimpan.'
       }
     }
   },
@@ -631,6 +705,7 @@ export const UI_TEXT = {
       skills: 'Skills',
       projects: 'Projects',
       education: 'Education',
+      certificates: 'Certificates',
       contact: 'Contact',
       portfolioSubtitle: 'IT Portfolio',
       downloadCv: 'Download CV',
@@ -703,6 +778,21 @@ export const UI_TEXT = {
       subtitle:
         'My academic journey from elementary school through higher education in Information Technology.'
     },
+    certificates: {
+      eyebrow: 'Certifications & Awards',
+      heading: 'Certificates & Credentials',
+      subtitle:
+        'Verified training programs, technical certifications, and academic achievements.',
+      filterAll: 'All',
+      viewBtn: 'View Certificate',
+      verifyBtn: 'Verify Credential',
+      credentialLabel: 'Credential ID',
+      noImageLabel: 'Official Certificate',
+      emptyTitle: 'No Certificates Uploaded Yet',
+      emptyDesc:
+        'Certificates uploaded from the admin panel will appear here automatically.',
+      modalCloseAria: 'Close certificate preview'
+    },
     contact: {
       eyebrow: 'Contact',
       heading: "Let's Connect & Collaborate",
@@ -731,10 +821,33 @@ export const UI_TEXT = {
     },
     cvModal: {
       badge: 'Curriculum Vitae',
+      modalTitle: 'CV Preview & Export',
       closeAria: 'Close CV modal',
+      templateLabel: 'Select Template',
+      accentLabel: 'Accent Tone',
+      formatLabel: 'File Format',
+      templates: {
+        modernSidebar: 'Modern Sidebar',
+        minimalistAts: 'Minimalist ATS',
+        cobaltHeader: 'Executive Header'
+      },
+      accents: {
+        cobalt: 'Cobalt Blue',
+        emerald: 'Emerald',
+        slate: 'Charcoal Slate'
+      },
+      formats: {
+        pdf: 'PDF (Recommended)',
+        txt: 'TXT (Plain Text)'
+      },
       educationLabel: 'Education',
       skillsLabel: 'Technical Skills',
-      downloadBtn: 'Download CV File (.txt / Document)',
+      contactLabel: 'Contact',
+      linksLabel: 'Links',
+      focusLabel: 'Core Focus',
+      downloadPdfBtn: 'Download PDF',
+      downloadTxtBtn: 'Download TXT',
+      generatingPdf: 'Generating PDF...',
       printBtn: 'Print',
       docTitle: 'CURRICULUM VITAE',
       docName: 'Name',
@@ -744,7 +857,7 @@ export const UI_TEXT = {
       docEmail: 'Email',
       docProfileSummary: 'PROFILE SUMMARY',
       docSkills: 'TECHNICAL SKILLS',
-      docEducation: 'EDUCATION',
+      docEducation: 'EDUCATION HISTORY',
       docProjects: 'FEATURED PROJECTS',
       docEducationFallback: 'Education'
     },
@@ -806,7 +919,8 @@ export const UI_TEXT = {
         profile: 'Profile & Photo',
         skills: 'Skills',
         projects: 'Projects',
-        education: 'Education'
+        education: 'Education',
+        certificates: 'Certificates'
       },
       profile: {
         photoTitle: 'Hero Profile Photo',
@@ -896,11 +1010,39 @@ export const UI_TEXT = {
         moveUpTitle: 'Move up',
         moveDownTitle: 'Move down'
       },
+      certificates: {
+        editTitle: 'Edit Certificate',
+        addTitle: 'Upload New Certificate',
+        imageLabel: 'Certificate Image (JPG / PNG / WebP)',
+        uploadBtn: 'Choose Certificate Image',
+        changeBtn: 'Change Image',
+        removeBtn: 'Remove Image',
+        imageHint: 'Max 8 MB · Automatically compressed for crisp mobile loading.',
+        noImage: 'No certificate image selected yet',
+        title: 'Certificate Title',
+        titlePlaceholder: 'Example: Web Development Fundamentals',
+        issuer: 'Issuing Organization',
+        issuerPlaceholder: 'Example: Dicoding Indonesia / Coursera / BNSP',
+        issueDate: 'Issue Month / Year',
+        issueDatePlaceholder: 'Example: March 2025',
+        category: 'Category',
+        credentialId: 'Credential ID (Optional)',
+        credentialIdPlaceholder: 'Example: JMZKV8123PN9',
+        credentialUrl: 'Verification URL (Optional)',
+        credentialUrlPlaceholder: 'https://...',
+        description: 'Short Description (Optional)',
+        descPlaceholder: 'Brief summary of topics covered or achievement...',
+        saveBtn: 'Save Certificate',
+        addBtn: 'Upload & Save Certificate',
+        listTitle: 'Certificates List',
+        emptyList: 'No certificates uploaded yet. Use the form on the left to add one.'
+      },
       messages: {
         invalidFileTitle: 'Unsupported format',
         invalidFileDesc: 'Please choose a JPG, PNG, or WebP image file.',
         fileTooLargeTitle: 'Image file too large',
         fileTooLargeDesc: 'Please use an image up to 4 MB.',
+        certTooLargeDesc: 'Please use a certificate image up to 8 MB.',
         photoSaved: 'Profile photo uploaded and saved!',
         photoRemoved: 'Profile photo reverted to default avatar.',
         profileSaved: 'Profile & photo data saved!',
@@ -919,7 +1061,13 @@ export const UI_TEXT = {
         eduUpdated: 'Education entry updated!',
         eduAdded: 'Education entry added!',
         eduDeleted: 'Education entry deleted.',
-        eduMoved: 'Education order updated.'
+        eduMoved: 'Education order updated.',
+        certRequiredTitle: 'Incomplete certificate details',
+        certRequiredDesc: 'Certificate title and issuer are required.',
+        certAdded: 'Certificate uploaded & saved to Cloud!',
+        certUpdated: 'Certificate updated!',
+        certDeleted: 'Certificate deleted from Cloud.',
+        certImageReady: 'Certificate image ready to save.'
       }
     }
   }

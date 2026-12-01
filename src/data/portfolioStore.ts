@@ -16,13 +16,16 @@ import {
   type LucideIcon
 } from 'lucide-react';
 import {
+  collection,
   deleteDoc,
   doc,
   getDoc,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
-  updateDoc
+  updateDoc,
+  where
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 
@@ -95,6 +98,19 @@ export interface EducationItem {
   status: string;
   description: string;
   courses: string[];
+}
+
+export interface CertificateItem {
+  id: string;
+  title: string;
+  issuer: string;
+  issueDate: string;
+  category: string;
+  credentialId: string;
+  credentialUrl: string;
+  description: string;
+  imageSrc: string | null;
+  sortOrder: number;
 }
 
 export interface ProfileData {
@@ -951,4 +967,135 @@ export async function resetPortfolioInCloud(): Promise<PortfolioData> {
 
   return clearPortfolioData();
 }
+
+// ============================================================================
+// CERTIFICATES COLLECTION (FIRESTORE CLOUD SYNC + COMPRESSION)
+// ============================================================================
+
+const CERTIFICATES_COLLECTION = 'certificates';
+
+export async function compressCertificateImageFileToDataUrl(file: File): Promise<string> {
+  const rawDataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Failed to read certificate image'));
+      }
+    };
+    reader.onerror = () => reject(new Error('Failed to read certificate image'));
+    reader.readAsDataURL(file);
+  });
+
+  // Use higher resolution (960px) so certificate text & signatures stay sharp
+  return compressDataUrlIfNeeded(rawDataUrl, 960);
+}
+
+export function subscribeToCloudCertificates(
+  onData: (certs: CertificateItem[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const q = query(
+    collection(db, CERTIFICATES_COLLECTION),
+    where('isPublished', '==', true)
+  );
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: CertificateItem[] = snapshot.docs.map((docSnap) => {
+        const raw = docSnap.data() as Record<string, unknown>;
+        return {
+          id: typeof raw.id === 'string' ? raw.id : docSnap.id,
+          title: typeof raw.title === 'string' ? raw.title : '',
+          issuer: typeof raw.issuer === 'string' ? raw.issuer : '',
+          issueDate: typeof raw.issueDate === 'string' ? raw.issueDate : '',
+          category: typeof raw.category === 'string' ? raw.category : 'Web Development',
+          credentialId: typeof raw.credentialId === 'string' ? raw.credentialId : '',
+          credentialUrl: typeof raw.credentialUrl === 'string' ? raw.credentialUrl : '',
+          description: typeof raw.description === 'string' ? raw.description : '',
+          imageSrc:
+            typeof raw.imageSrc === 'string' && raw.imageSrc.length > 0 ? raw.imageSrc : null,
+          sortOrder: typeof raw.sortOrder === 'number' ? raw.sortOrder : 0
+        };
+      });
+
+      items.sort((a, b) => b.sortOrder - a.sortOrder);
+      onData(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, CERTIFICATES_COLLECTION);
+      } catch (wrapped) {
+        onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export async function saveCertificateToCloud(
+  cert: CertificateItem,
+  uid: string
+): Promise<CertificateItem> {
+  const safeId = sanitizeId(cert.id, 'cert', 0);
+  const compressedImage = cert.imageSrc
+    ? await compressDataUrlIfNeeded(cert.imageSrc, 960)
+    : '';
+
+  const payload = {
+    id: safeId,
+    title: truncateStr(cert.title, 160, 'Sertifikat') || 'Sertifikat',
+    issuer: truncateStr(cert.issuer, 120, 'Penyelenggara') || 'Penyelenggara',
+    issueDate: truncateStr(cert.issueDate, 60, ''),
+    category: truncateStr(cert.category, 60, 'Web Development') || 'Web Development',
+    credentialId: truncateStr(cert.credentialId, 100, ''),
+    credentialUrl: truncateStr(cert.credentialUrl, 300, ''),
+    description: truncateStr(cert.description, 800, ''),
+    imageSrc: compressedImage.length <= MAX_PHOTO_DATAURL_CHARS ? compressedImage : '',
+    sortOrder: Math.max(0, Number(cert.sortOrder) || Date.now()),
+    isPublished: true
+  };
+
+  const docPath = `${CERTIFICATES_COLLECTION}/${safeId}`;
+  const certRef = doc(db, CERTIFICATES_COLLECTION, safeId);
+
+  try {
+    const existing = await getDoc(certRef);
+    if (existing.exists()) {
+      const { id: _ignoreId, ...updateFields } = payload;
+      await updateDoc(certRef, {
+        ...updateFields,
+        updatedAt: serverTimestamp(),
+        updatedBy: uid
+      });
+    } else {
+      await setDoc(certRef, {
+        ...payload,
+        createdAt: serverTimestamp(),
+        createdBy: uid,
+        updatedAt: serverTimestamp(),
+        updatedBy: uid
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, docPath);
+  }
+
+  return {
+    ...payload,
+    imageSrc: payload.imageSrc || null
+  };
+}
+
+export async function deleteCertificateFromCloud(certId: string): Promise<void> {
+  const safeId = sanitizeId(certId, 'cert', 0);
+  const docPath = `${CERTIFICATES_COLLECTION}/${safeId}`;
+  try {
+    await deleteDoc(doc(db, CERTIFICATES_COLLECTION, safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, docPath);
+  }
+}
+
 

@@ -34,12 +34,12 @@ import {
   Calendar,
   CheckCircle2,
   User,
-  FileText,
-  Printer,
-  Languages
+  Languages,
+  ZoomIn
 } from 'lucide-react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import AdminPage from './components/AdminPage';
+import CvModal from './components/CvModal';
 import {
   EDUCATION_LEVEL_LABELS,
   loadLanguage,
@@ -49,13 +49,17 @@ import {
   type Language
 } from './data/i18n';
 import {
+  deleteCertificateFromCloud,
   hasCustomLocalPortfolioData,
   loadPortfolioData,
   PROJECT_ICON_MAP,
   resetPortfolioInCloud,
+  saveCertificateToCloud,
   savePortfolioToCloud,
   SKILL_ICON_MAP,
+  subscribeToCloudCertificates,
   subscribeToCloudPortfolio,
+  type CertificateItem,
   type CloudSyncStatus,
   type PortfolioData,
   type ProfileData,
@@ -80,7 +84,15 @@ interface FormErrors {
   message?: string;
 }
 
-const NAV_IDS = ['home', 'about', 'skills', 'projects', 'education', 'contact'] as const;
+const NAV_IDS = [
+  'home',
+  'about',
+  'skills',
+  'projects',
+  'education',
+  'certificates',
+  'contact'
+] as const;
 
 // ============================================================================
 // KOMPONEN SCROLL REVEAL (ANIMASI ELEMEN SAAT MUNCUL DI LAYAR)
@@ -477,114 +489,125 @@ const ProjectDetailModal = ({
 };
 
 // ============================================================================
-// KOMPONEN MODAL DOWNLOAD CV INTERAKTIF
+// KOMPONEN MODAL LIGHTBOX PRATINJAU SERTIFIKAT
 // ============================================================================
-const CvModal = ({
-  isOpen,
+const CertificateLightboxModal = ({
+  certificate,
   onClose,
   isDark,
-  data,
-  lang,
-  onDownloadFile
+  lang
 }: {
-  isOpen: boolean;
+  certificate: CertificateItem | null;
   onClose: () => void;
   isDark: boolean;
-  data: PortfolioData;
   lang: Language;
-  onDownloadFile: () => void;
 }) => {
-  if (!isOpen) return null;
-  const tCv = UI_TEXT[lang].cvModal;
+  const tCert = UI_TEXT[lang].certificates;
+
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    if (certificate) {
+      document.addEventListener('keydown', handleEsc);
+      document.body.style.overflow = 'hidden';
+    }
+    return () => {
+      document.removeEventListener('keydown', handleEsc);
+      document.body.style.overflow = '';
+    };
+  }, [certificate, onClose]);
+
+  if (!certificate) return null;
+
+  const metaParts = [certificate.issuer, certificate.issueDate, certificate.category].filter(
+    Boolean
+  );
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`relative w-full max-w-xl rounded-3xl border p-6 sm:p-8 shadow-2xl ${
+        className={`relative w-full max-w-3xl rounded-3xl border shadow-2xl overflow-hidden ${
           isDark
-            ? 'bg-[#0D1224] border-slate-800 text-slate-100'
+            ? 'bg-[#0D1224] border-slate-700/80 text-slate-100'
             : 'bg-white border-slate-200 text-slate-900'
         }`}
       >
-        <div className="flex items-start justify-between gap-4 pb-5 border-b border-slate-800/50">
-          <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-mono text-blue-400 bg-blue-500/10 border border-blue-500/20 px-3 py-1 rounded-full mb-2">
-              <FileText className="w-3.5 h-3.5" />
-              {tCv.badge}
-            </span>
-            <h3 className="text-2xl font-bold">{data.profile.fullName}</h3>
-            <p className={`text-sm mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              {data.profile.profession} • {data.profile.institution}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={tCv.closeAria}
-            className={`p-2 rounded-xl border transition-colors ${
-              isDark
-                ? 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
-                : 'bg-slate-100 border-slate-200 text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={tCert.modalCloseAria}
+          className="absolute top-4 right-4 z-10 p-2 rounded-full bg-black/55 hover:bg-black/75 text-white transition-colors cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
 
-        <div className="py-5 space-y-4 text-sm">
-          <p className={`leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-            {data.profile.aboutIntro}
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div
-              className={`p-3.5 rounded-2xl border ${
-                isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-slate-50 border-slate-200'
-              }`}
-            >
-              <div className="text-xs font-mono text-blue-400">{tCv.educationLabel}</div>
-              <div className="font-semibold mt-1">{data.profile.institution}</div>
-              <div className="text-xs text-slate-400 mt-0.5">{data.profile.studyProgram}</div>
-            </div>
-            <div
-              className={`p-3.5 rounded-2xl border ${
-                isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-slate-50 border-slate-200'
-              }`}
-            >
-              <div className="text-xs font-mono text-purple-400">{tCv.skillsLabel}</div>
-              <div className="font-semibold mt-1">
-                {data.skills.map((s) => s.name).join(', ')}
+        <div
+          className={`w-full flex items-center justify-center border-b ${
+            isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-100 border-slate-200'
+          }`}
+        >
+          {certificate.imageSrc ? (
+            <img
+              src={certificate.imageSrc}
+              alt={certificate.title}
+              referrerPolicy="no-referrer"
+              className="w-full max-h-[65vh] object-contain"
+            />
+          ) : (
+            <div className="py-16 px-6 text-center space-y-2">
+              <div className="w-16 h-16 rounded-2xl bg-blue-500/15 border border-blue-500/25 text-blue-400 flex items-center justify-center mx-auto">
+                <Award className="w-8 h-8" />
               </div>
-              <div className="text-xs text-slate-400 mt-0.5">{data.profile.location}</div>
+              <div className="text-xs font-mono text-slate-400">{tCert.noImageLabel}</div>
             </div>
-          </div>
+          )}
         </div>
 
-        <div className="pt-4 border-t border-slate-800/50 flex flex-col sm:flex-row gap-3">
-          <button
-            type="button"
-            onClick={onDownloadFile}
-            className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white text-sm font-semibold shadow-lg shadow-blue-600/25 transition-all"
-          >
-            <Download className="w-4 h-4" />
-            <span>{tCv.downloadBtn}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className={`inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border text-sm font-semibold transition-colors ${
-              isDark
-                ? 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
-                : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
-            }`}
-          >
-            <Printer className="w-4 h-4" />
-            <span>{tCv.printBtn}</span>
-          </button>
+        <div className="p-6 sm:p-7 space-y-4">
+          <div>
+            {metaParts.length > 0 && (
+              <div className="text-xs font-mono text-blue-400 mb-1">{metaParts.join(' · ')}</div>
+            )}
+            <h3 className="text-xl sm:text-2xl font-bold leading-snug">{certificate.title}</h3>
+          </div>
+
+          {certificate.description && (
+            <p className={`text-sm leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+              {certificate.description}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            {certificate.credentialId ? (
+              <div className="text-xs font-mono text-slate-400">
+                {tCert.credentialLabel}:{' '}
+                <span className={isDark ? 'text-slate-200' : 'text-slate-800'}>
+                  {certificate.credentialId}
+                </span>
+              </div>
+            ) : (
+              <span />
+            )}
+
+            {certificate.credentialUrl && (
+              <a
+                href={certificate.credentialUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-blue-600/20 transition-all"
+              >
+                <ExternalLink className="w-4 h-4" />
+                <span>{tCert.verifyBtn}</span>
+              </a>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -631,9 +654,12 @@ export default function App() {
   const [displayedRole, setDisplayedRole] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // State Filter Proyek & Modal
+  // State Filter Proyek, Sertifikat & Modal
   const [projectFilter, setProjectFilter] = useState('All');
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
+  const [certificates, setCertificates] = useState<CertificateItem[]>([]);
+  const [certFilter, setCertFilter] = useState('All');
+  const [selectedCert, setSelectedCert] = useState<CertificateItem | null>(null);
   const [cvModalOpen, setCvModalOpen] = useState(false);
 
   // State Form Kontak & Toast Notifikasi
@@ -687,6 +713,19 @@ export default function App() {
       },
       (err) => {
         console.error('Cloud portfolio sync error:', err);
+      }
+    );
+    return () => unsubscribe();
+  }, []);
+
+  // Sinkronisasi Real-Time Daftar Sertifikat dari Firestore Cloud
+  useEffect(() => {
+    const unsubscribe = subscribeToCloudCertificates(
+      (items) => {
+        setCertificates(items);
+      },
+      (err) => {
+        console.error('Cloud certificates sync error:', err);
       }
     );
     return () => unsubscribe();
@@ -875,6 +914,42 @@ export default function App() {
     }
   };
 
+  // Simpan & Hapus Sertifikat ke Firestore Cloud
+  const handleSaveCertificate = async (cert: CertificateItem, isEdit: boolean) => {
+    if (!authUser || !isAuthorized) {
+      triggerToast(t.toast.savedTempTitle, t.toast.savedTempSubtitle);
+      return;
+    }
+    setIsSavingCloud(true);
+    try {
+      await saveCertificateToCloud(cert, authUser.uid);
+      triggerToast(
+        isEdit ? t.admin.messages.certUpdated : t.admin.messages.certAdded,
+        t.toast.savedSubtitle
+      );
+    } catch {
+      triggerToast(t.toast.savedTempTitle, t.toast.savedTempSubtitle);
+    } finally {
+      setIsSavingCloud(false);
+    }
+  };
+
+  const handleDeleteCertificate = async (certId: string) => {
+    if (!authUser || !isAuthorized) {
+      triggerToast(t.toast.savedTempTitle, t.toast.savedTempSubtitle);
+      return;
+    }
+    setIsSavingCloud(true);
+    try {
+      await deleteCertificateFromCloud(certId);
+      triggerToast(t.admin.messages.certDeleted, t.toast.savedSubtitle);
+    } catch {
+      triggerToast(t.toast.savedTempTitle, t.toast.savedTempSubtitle);
+    } finally {
+      setIsSavingCloud(false);
+    }
+  };
+
   // Smooth Scroll Handler
   const handleSmoothScroll = (e: MouseEvent<HTMLAnchorElement>, targetId: string) => {
     e.preventDefault();
@@ -891,57 +966,6 @@ export default function App() {
       navigator.clipboard.writeText(profile.email).catch(() => {});
     }
     triggerToast(t.toast.emailCopiedTitle, profile.email);
-  };
-
-  // Unduh File CV Ringkas Secara Langsung
-  const handleDownloadCvFile = () => {
-    const cvContent = `${t.cvModal.docTitle} - ${profile.fullName.toUpperCase()}
-============================================================
-${t.cvModal.docName}        : ${profile.fullName}
-${t.cvModal.docProfession}  : ${profile.profession}
-${t.cvModal.docInstitution} : ${profile.institution} - ${profile.studyProgram}
-${t.cvModal.docLocation}    : ${profile.location}
-${t.cvModal.docEmail}       : ${profile.email}
-GitHub      : ${profile.socials.github}
-LinkedIn    : ${profile.socials.linkedin}
-
-${t.cvModal.docProfileSummary}
-------------------------------------------------------------
-${profile.aboutIntro}
-
-${t.cvModal.docSkills}
-------------------------------------------------------------
-${skills.map((s) => `- ${s.name} (${s.category})`).join('\n')}
-
-${t.cvModal.docEducation}
-------------------------------------------------------------
-${education
-  .map(
-    (e) =>
-      `- [${levelLabels[e.level] || t.cvModal.docEducationFallback}] ${e.institution}${
-        e.degree ? ` — ${e.degree}` : ''
-      } (${e.period})`
-  )
-  .join('\n')}
-
-${t.cvModal.docProjects}
-------------------------------------------------------------
-${projects
-  .map((p, idx) => `${idx + 1}. ${p.title} (${p.technologies.join(', ')})`)
-  .join('\n')}
-`;
-    const blob = new Blob([cvContent], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `CV_${profile.fullName.replace(/\s+/g, '_')}.txt`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-
-    setCvModalOpen(false);
-    triggerToast(t.toast.cvDownloadedTitle, `CV_${profile.fullName.replace(/\s+/g, '_')}.txt`);
   };
 
   // Validasi & Submit Form Kontak
@@ -962,12 +986,22 @@ ${projects
     setContactForm({ name: '', email: '', subject: '', message: '' });
   };
 
-  // Filter Proyek
+  // Filter Proyek & Sertifikat
   const projectCategories = ['All', 'Web Development', 'Programming'];
   const visibleProjects =
     projectFilter === 'All'
       ? projects
       : projects.filter((item) => item.category === projectFilter);
+
+  const certCategories = [
+    'All',
+    ...Array.from(new Set(certificates.map((c) => c.category).filter(Boolean)))
+  ];
+  const activeCertFilter = certCategories.includes(certFilter) ? certFilter : 'All';
+  const visibleCertificates =
+    activeCertFilter === 'All'
+      ? certificates
+      : certificates.filter((item) => item.category === activeCertFilter);
 
   const aboutHighlights = [
     {
@@ -1018,6 +1052,7 @@ ${projects
       {isAdminMode ? (
         <AdminPage
           data={portfolioData}
+          certificates={certificates}
           isDark={isDark}
           lang={lang}
           authUser={authUser}
@@ -1032,6 +1067,8 @@ ${projects
           onToggleTheme={() => setIsDark(!isDark)}
           onToggleLang={handleToggleLanguage}
           onSave={handleSavePortfolioData}
+          onSaveCertificate={handleSaveCertificate}
+          onDeleteCertificate={handleDeleteCertificate}
           onResetDefault={handleResetDefaultData}
           onExitAdmin={exitAdminPage}
           onToast={triggerToast}
@@ -1104,7 +1141,7 @@ ${projects
                       key={link.id}
                       href={link.href}
                       onClick={(e) => handleSmoothScroll(e, link.id)}
-                      className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200 ${
+                      className={`px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap shrink-0 transition-all duration-200 ${
                         active
                           ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
                           : isDark
@@ -1779,6 +1816,179 @@ ${projects
             </section>
 
             {/* ================================================================
+                6B. CERTIFICATES SECTION
+            ================================================================ */}
+            <section id="certificates" className="py-16 sm:py-24 scroll-mt-20">
+              <RevealOnScroll>
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 sm:mb-12">
+                  <div>
+                    <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-blue-400 mb-2">
+                      <Award className="w-3.5 h-3.5" />
+                      <span>{t.certificates.eyebrow}</span>
+                    </div>
+                    <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
+                      {t.certificates.heading}
+                    </h2>
+                    <p
+                      className={`mt-2 max-w-2xl text-sm sm:text-base ${
+                        isDark ? 'text-slate-400' : 'text-slate-600'
+                      }`}
+                    >
+                      {t.certificates.subtitle}
+                    </p>
+                  </div>
+
+                  {certificates.length > 0 && certCategories.length > 2 && (
+                    <div
+                      className={`inline-flex flex-wrap gap-1.5 p-1.5 rounded-2xl border self-start ${
+                        isDark ? 'bg-[#0D1224] border-slate-800' : 'bg-white border-slate-200'
+                      }`}
+                    >
+                      {certCategories.map((cat) => {
+                        const active = activeCertFilter === cat;
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setCertFilter(cat)}
+                            className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-all cursor-pointer ${
+                              active
+                                ? 'bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-md'
+                                : isDark
+                                ? 'text-slate-400 hover:text-white'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {cat === 'All' ? t.certificates.filterAll : cat}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {certificates.length === 0 ? (
+                  <InteractiveCard isDark={isDark} className="p-10 text-center">
+                    <div className="max-w-md mx-auto space-y-3">
+                      <div className="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/25 text-blue-400 flex items-center justify-center mx-auto">
+                        <Award className="w-6 h-6" />
+                      </div>
+                      <h3 className="text-lg font-bold">{t.certificates.emptyTitle}</h3>
+                      <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                        {t.certificates.emptyDesc}
+                      </p>
+                    </div>
+                  </InteractiveCard>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {visibleCertificates.map((cert) => {
+                      const metaParts = [cert.issuer, cert.issueDate, cert.category].filter(
+                        Boolean
+                      );
+                      return (
+                        <InteractiveCard
+                          key={cert.id}
+                          isDark={isDark}
+                          className="overflow-hidden flex flex-col"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCert(cert)}
+                            className={`group relative aspect-[16/10] w-full overflow-hidden border-b text-left cursor-pointer ${
+                              isDark
+                                ? 'bg-slate-950 border-slate-800/80'
+                                : 'bg-slate-100 border-slate-200'
+                            }`}
+                          >
+                            {cert.imageSrc ? (
+                              <img
+                                src={cert.imageSrc}
+                                alt={cert.title}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-4 bg-gradient-to-br from-blue-600/15 via-indigo-950/30 to-purple-600/20">
+                                <Award className="w-10 h-10 text-blue-400" />
+                                <span className="text-xs font-mono text-slate-400">
+                                  {t.certificates.noImageLabel}
+                                </span>
+                              </div>
+                            )}
+
+                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/35 transition-colors flex items-center justify-center">
+                              <span className="opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/70 text-white text-xs font-semibold">
+                                <ZoomIn className="w-3.5 h-3.5" />
+                                <span>{t.certificates.viewBtn}</span>
+                              </span>
+                            </div>
+                          </button>
+
+                          <div className="p-6 flex-1 flex flex-col">
+                            {metaParts.length > 0 && (
+                              <div className="text-xs font-mono text-blue-400 truncate mb-1.5">
+                                {metaParts.join(' · ')}
+                              </div>
+                            )}
+
+                            <h3 className="text-lg font-bold leading-snug mb-2">{cert.title}</h3>
+
+                            {cert.description && (
+                              <p
+                                className={`text-sm leading-relaxed line-clamp-2 mb-3 ${
+                                  isDark ? 'text-slate-400' : 'text-slate-600'
+                                }`}
+                              >
+                                {cert.description}
+                              </p>
+                            )}
+
+                            {cert.credentialId && (
+                              <div className="text-[11px] font-mono text-slate-400 truncate mb-4">
+                                {t.certificates.credentialLabel}: {cert.credentialId}
+                              </div>
+                            )}
+
+                            <div
+                              className={`mt-auto pt-4 border-t flex items-center justify-between gap-2 ${
+                                isDark ? 'border-slate-800/70' : 'border-slate-200'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setSelectedCert(cert)}
+                                className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-400 hover:text-blue-300 transition-colors cursor-pointer"
+                              >
+                                <ZoomIn className="w-4 h-4" />
+                                <span>{t.certificates.viewBtn}</span>
+                              </button>
+
+                              {cert.credentialUrl && (
+                                <a
+                                  href={cert.credentialUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label={`${t.certificates.verifyBtn} - ${cert.title}`}
+                                  className={`p-2 rounded-lg border transition-colors ${
+                                    isDark
+                                      ? 'border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                                      : 'border-slate-200 text-slate-600 hover:text-slate-900'
+                                  }`}
+                                >
+                                  <ExternalLink className="w-4 h-4" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </InteractiveCard>
+                      );
+                    })}
+                  </div>
+                )}
+              </RevealOnScroll>
+            </section>
+
+            {/* ================================================================
                 7. CONTACT SECTION
             ================================================================ */}
             <section id="contact" className="py-16 sm:py-24 scroll-mt-20">
@@ -2080,6 +2290,14 @@ ${projects
             lang={lang}
           />
 
+          {/* Modal Lightbox Pratinjau Sertifikat */}
+          <CertificateLightboxModal
+            certificate={selectedCert}
+            onClose={() => setSelectedCert(null)}
+            isDark={isDark}
+            lang={lang}
+          />
+
           {/* Modal Preview & Unduh CV */}
           <CvModal
             isOpen={cvModalOpen}
@@ -2087,7 +2305,7 @@ ${projects
             isDark={isDark}
             data={localizedData}
             lang={lang}
-            onDownloadFile={handleDownloadCvFile}
+            onDownloaded={(fileName) => triggerToast(t.toast.cvDownloadedTitle, fileName)}
           />
         </div>
       )}

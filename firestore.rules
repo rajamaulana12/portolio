@@ -162,6 +162,35 @@ service cloud.firestore {
         && isNonEmptyString(data.updatedBy, 128);
     }
 
+    function isValidCertificate(data, certId) {
+      return data.keys().hasAll([
+          'id', 'title', 'issuer', 'issueDate', 'category',
+          'credentialId', 'credentialUrl', 'description', 'imageSrc',
+          'sortOrder', 'isPublished', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'issuer', 'issueDate', 'category',
+          'credentialId', 'credentialUrl', 'description', 'imageSrc',
+          'sortOrder', 'isPublished', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'
+        ])
+        && isValidId(data.id)
+        && data.id == certId
+        && isNonEmptyString(data.title, 160)
+        && isNonEmptyString(data.issuer, 120)
+        && isOptionalString(data.issueDate, 60)
+        && isNonEmptyString(data.category, 60)
+        && isOptionalString(data.credentialId, 100)
+        && isOptionalString(data.credentialUrl, 300)
+        && isOptionalString(data.description, 800)
+        && isOptionalString(data.imageSrc, 450000)
+        && data.sortOrder is number && data.sortOrder >= 0
+        && data.isPublished is bool && data.isPublished == true
+        && data.createdAt is timestamp
+        && isNonEmptyString(data.createdBy, 128)
+        && data.updatedAt is timestamp
+        && isNonEmptyString(data.updatedBy, 128);
+    }
+
     // =========================================================================
     // 4. COLLECTION RULES
     // =========================================================================
@@ -223,6 +252,34 @@ service cloud.firestore {
           'skills', 'projects', 'education', 'updatedAt', 'updatedBy'
         ]);
       allow delete: if isSignedIn() && isValidId(contentId) && contentId == 'main' && isAdmin();
+    }
+
+    // Public certificates collection (each cert is its own doc to stay well under 1MB)
+    match /certificates/{certId} {
+      allow get: if isValidId(certId) && existing().isPublished == true;
+      allow list: if resource.data.isPublished == true;
+      allow create: if isSignedIn()
+        && isValidId(certId)
+        && isValidCertificate(incoming(), certId)
+        && isAdmin()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid;
+      allow update: if isSignedIn()
+        && isValidId(certId)
+        && isValidCertificate(incoming(), certId)
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'issuer', 'issueDate', 'category',
+          'credentialId', 'credentialUrl', 'description', 'imageSrc',
+          'sortOrder', 'isPublished', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if isSignedIn() && isValidId(certId) && isAdmin();
     }
 
     // Protected admin allowlist (strictly owner/admin get, no client writes)
