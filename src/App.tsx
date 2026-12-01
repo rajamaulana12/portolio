@@ -35,9 +35,18 @@ import {
   CheckCircle2,
   User,
   FileText,
-  Printer
+  Printer,
+  Languages
 } from 'lucide-react';
 import AdminPage from './components/AdminPage';
+import {
+  EDUCATION_LEVEL_LABELS,
+  loadLanguage,
+  localizePortfolioData,
+  saveLanguage,
+  UI_TEXT,
+  type Language
+} from './data/i18n';
 import {
   clearPortfolioData,
   loadPortfolioData,
@@ -61,14 +70,7 @@ interface FormErrors {
   message?: string;
 }
 
-const NAV_LINKS = [
-  { id: 'home', label: 'Home', href: '#home' },
-  { id: 'about', label: 'About', href: '#about' },
-  { id: 'skills', label: 'Skills', href: '#skills' },
-  { id: 'projects', label: 'Projects', href: '#projects' },
-  { id: 'education', label: 'Education', href: '#education' },
-  { id: 'contact', label: 'Contact', href: '#contact' }
-];
+const NAV_IDS = ['home', 'about', 'skills', 'projects', 'education', 'contact'] as const;
 
 // ============================================================================
 // KOMPONEN SCROLL REVEAL (ANIMASI ELEMEN SAAT MUNCUL DI LAYAR)
@@ -169,11 +171,15 @@ const InteractiveCard = ({
 // ============================================================================
 const DeveloperProfileCard = ({
   isDark,
-  profile
+  profile,
+  lang
 }: {
   isDark: boolean;
   profile: ProfileData;
+  lang: Language;
 }) => {
+  const tHero = UI_TEXT[lang].hero;
+
   return (
     <div className="relative mx-auto w-full max-w-[360px] sm:max-w-[400px]">
       {/* Cahaya Gradien Latar Belakang */}
@@ -204,7 +210,7 @@ const DeveloperProfileCard = ({
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/90" />
             </div>
             <span className="px-2.5 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/30 text-[11px] font-mono text-blue-300">
-              IT Student • 2026
+              {tHero.cardStudentBadge}
             </span>
           </div>
 
@@ -214,7 +220,7 @@ const DeveloperProfileCard = ({
               {profile.photoSrc ? (
                 <img
                   src={profile.photoSrc}
-                  alt={`Foto Profil ${profile.fullName}`}
+                  alt={`${tHero.photoAlt} ${profile.fullName}`}
                   className="w-full h-full object-cover relative z-10"
                 />
               ) : (
@@ -225,7 +231,7 @@ const DeveloperProfileCard = ({
                     className="w-full h-full relative z-10"
                     fill="none"
                     xmlns="http://www.w3.org/2000/svg"
-                    aria-label={`Ilustrasi Profil ${profile.fullName}`}
+                    aria-label={`${tHero.illustrationAlt} ${profile.fullName}`}
                   >
                     <defs>
                       <linearGradient id="hoodieGrad" x1="40" y1="135" x2="180" y2="220" gradientUnits="userSpaceOnUse">
@@ -282,7 +288,7 @@ const DeveloperProfileCard = ({
             </div>
             <div className="flex items-center gap-1.5 text-xs font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Active</span>
+              <span>{tHero.cardActive}</span>
             </div>
           </div>
         </div>
@@ -300,7 +306,7 @@ const DeveloperProfileCard = ({
           <Globe className="w-4 h-4" />
         </div>
         <div>
-          <div className="text-xs font-bold">Web Development</div>
+          <div className="text-xs font-bold">{tHero.badgeWebDev}</div>
           <div className="text-[10px] font-mono text-blue-400">HTML • CSS • JS</div>
         </div>
       </div>
@@ -317,7 +323,7 @@ const DeveloperProfileCard = ({
           <Terminal className="w-4 h-4" />
         </div>
         <div>
-          <div className="text-xs font-bold">Programming</div>
+          <div className="text-xs font-bold">{tHero.badgeProgramming}</div>
           <div className="text-[10px] font-mono text-purple-400">Java • Python • SQL</div>
         </div>
       </div>
@@ -331,14 +337,17 @@ const DeveloperProfileCard = ({
 const ProjectDetailModal = ({
   project,
   onClose,
-  isDark
+  isDark,
+  lang
 }: {
   project: ProjectItem | null;
   onClose: () => void;
   isDark: boolean;
+  lang: Language;
 }) => {
   if (!project) return null;
   const IconComp = PROJECT_ICON_MAP[project.previewStyle.iconKey] || FolderGit2;
+  const tProj = UI_TEXT[lang].projects;
 
   return (
     <div
@@ -365,7 +374,7 @@ const ProjectDetailModal = ({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Tutup detail proyek"
+              aria-label={tProj.modalCloseAria}
               className="p-2 rounded-xl bg-slate-950/80 border border-slate-700 text-slate-300 hover:text-white transition-colors"
             >
               <X className="w-5 h-5" />
@@ -386,7 +395,7 @@ const ProjectDetailModal = ({
         <div className="p-6 sm:p-8 space-y-6 max-h-[70vh] overflow-y-auto">
           <div>
             <h4 className="text-xs font-mono uppercase tracking-wider text-blue-400 mb-2">
-              Deskripsi Proyek
+              {tProj.modalDescription}
             </h4>
             <p className={`text-sm sm:text-base leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               {project.fullDesc}
@@ -395,7 +404,7 @@ const ProjectDetailModal = ({
 
           <div>
             <h4 className="text-xs font-mono uppercase tracking-wider text-purple-400 mb-3">
-              Fitur &amp; Implementasi Utama
+              {tProj.modalFeatures}
             </h4>
             <ul className="space-y-2.5">
               {project.features.map((feat, idx) => (
@@ -409,7 +418,7 @@ const ProjectDetailModal = ({
 
           <div>
             <h4 className="text-xs font-mono uppercase tracking-wider text-slate-400 mb-2.5">
-              Teknologi yang Digunakan
+              {tProj.modalTech}
             </h4>
             <div className="flex flex-wrap gap-2">
               {project.technologies.map((tech) => (
@@ -435,7 +444,7 @@ const ProjectDetailModal = ({
               className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-sm font-semibold shadow-lg shadow-blue-600/20 transition-all"
             >
               <ExternalLink className="w-4 h-4" />
-              <span>Live Preview / Demo</span>
+              <span>{tProj.modalDemo}</span>
             </a>
             <a
               href={project.repoUrl}
@@ -448,7 +457,7 @@ const ProjectDetailModal = ({
               }`}
             >
               <Github className="w-4 h-4" />
-              <span>Source Code GitHub</span>
+              <span>{tProj.modalRepo}</span>
             </a>
           </div>
         </div>
@@ -465,15 +474,18 @@ const CvModal = ({
   onClose,
   isDark,
   data,
+  lang,
   onDownloadFile
 }: {
   isOpen: boolean;
   onClose: () => void;
   isDark: boolean;
   data: PortfolioData;
+  lang: Language;
   onDownloadFile: () => void;
 }) => {
   if (!isOpen) return null;
+  const tCv = UI_TEXT[lang].cvModal;
 
   return (
     <div
@@ -492,7 +504,7 @@ const CvModal = ({
           <div>
             <span className="inline-flex items-center gap-1.5 text-xs font-mono text-blue-400 bg-blue-500/10 border border-blue-500/20 px-3 py-1 rounded-full mb-2">
               <FileText className="w-3.5 h-3.5" />
-              Curriculum Vitae
+              {tCv.badge}
             </span>
             <h3 className="text-2xl font-bold">{data.profile.fullName}</h3>
             <p className={`text-sm mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
@@ -502,7 +514,7 @@ const CvModal = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup modal CV"
+            aria-label={tCv.closeAria}
             className={`p-2 rounded-xl border transition-colors ${
               isDark
                 ? 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
@@ -524,7 +536,7 @@ const CvModal = ({
                 isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-slate-50 border-slate-200'
               }`}
             >
-              <div className="text-xs font-mono text-blue-400">Pendidikan</div>
+              <div className="text-xs font-mono text-blue-400">{tCv.educationLabel}</div>
               <div className="font-semibold mt-1">{data.profile.institution}</div>
               <div className="text-xs text-slate-400 mt-0.5">{data.profile.studyProgram}</div>
             </div>
@@ -533,7 +545,7 @@ const CvModal = ({
                 isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-slate-50 border-slate-200'
               }`}
             >
-              <div className="text-xs font-mono text-purple-400">Keahlian Teknis</div>
+              <div className="text-xs font-mono text-purple-400">{tCv.skillsLabel}</div>
               <div className="font-semibold mt-1">
                 {data.skills.map((s) => s.name).join(', ')}
               </div>
@@ -549,7 +561,7 @@ const CvModal = ({
             className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white text-sm font-semibold shadow-lg shadow-blue-600/25 transition-all"
           >
             <Download className="w-4 h-4" />
-            <span>Unduh File CV (.txt / Dokumen)</span>
+            <span>{tCv.downloadBtn}</span>
           </button>
           <button
             type="button"
@@ -561,7 +573,7 @@ const CvModal = ({
             }`}
           >
             <Printer className="w-4 h-4" />
-            <span>Cetak</span>
+            <span>{tCv.printBtn}</span>
           </button>
         </div>
       </div>
@@ -581,6 +593,7 @@ const checkIsAdminRoute = () => {
 export default function App() {
   const [portfolioData, setPortfolioData] = useState<PortfolioData>(() => loadPortfolioData());
   const [isAdminMode, setIsAdminMode] = useState(() => checkIsAdminRoute());
+  const [lang, setLang] = useState<Language>(() => loadLanguage());
 
   // State Tema (Default: Dark Mode)
   const [isDark, setIsDark] = useState(true);
@@ -614,9 +627,23 @@ export default function App() {
   const [formErrors, setFormErrors] = useState<FormErrors>({});
   const [toastMessage, setToastMessage] = useState<ToastMessage | null>(null);
 
-  const { profile, skills, projects, education } = portfolioData;
+  const t = UI_TEXT[lang];
+  const levelLabels = EDUCATION_LEVEL_LABELS[lang];
+  const localizedData = localizePortfolioData(portfolioData, lang);
+  const { profile, skills, projects, education } = localizedData;
   const firstName = profile.fullName.split(' ')[0] || profile.fullName;
   const restName = profile.fullName.split(' ').slice(1).join(' ');
+
+  const navLinks = NAV_IDS.map((id) => ({
+    id,
+    label: t.nav[id],
+    href: `#${id}`
+  }));
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    saveLanguage(lang);
+  }, [lang]);
 
   // Sinkronisasi Hidden Route (/admin, /#/admin, /#admin)
   useEffect(() => {
@@ -689,13 +716,13 @@ export default function App() {
       setShowBackToTop(window.scrollY > 450);
 
       const scrollPos = window.scrollY + 180;
-      for (const link of NAV_LINKS) {
-        const el = document.getElementById(link.id);
+      for (const id of NAV_IDS) {
+        const el = document.getElementById(id);
         if (el) {
           const top = el.offsetTop;
           const height = el.offsetHeight;
           if (scrollPos >= top && scrollPos < top + height) {
-            setActiveSection(link.id);
+            setActiveSection(id);
             break;
           }
         }
@@ -714,20 +741,30 @@ export default function App() {
     }, 3500);
   };
 
+  const handleToggleLanguage = () => {
+    const nextLang: Language = lang === 'id' ? 'en' : 'id';
+    setLang(nextLang);
+    const nextToast = UI_TEXT[nextLang].toast;
+    triggerToast(nextToast.langChangedTitle, nextToast.langChangedSubtitle);
+  };
+
   // Simpan Data dari Admin Page
-  const handleSavePortfolioData = (nextData: PortfolioData, message = 'Perubahan disimpan!') => {
+  const handleSavePortfolioData = (
+    nextData: PortfolioData,
+    message: string = t.toast.savedDefault
+  ) => {
     setPortfolioData(nextData);
     const ok = savePortfolioData(nextData);
     triggerToast(
-      ok ? message : 'Tersimpan sementara',
-      ok ? 'Semua pembaruan langsung tampil di website.' : 'Penyimpanan lokal browser penuh.'
+      ok ? message : t.toast.savedTempTitle,
+      ok ? t.toast.savedSubtitle : t.toast.savedTempSubtitle
     );
   };
 
   const handleResetDefaultData = () => {
     const defaults = clearPortfolioData();
     setPortfolioData(defaults);
-    triggerToast('Data dikembalikan ke default', 'Seluruh konten telah direset.');
+    triggerToast(t.toast.resetTitle, t.toast.resetSubtitle);
   };
 
   // Smooth Scroll Handler
@@ -745,41 +782,41 @@ export default function App() {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(profile.email).catch(() => {});
     }
-    triggerToast('Email berhasil disalin!', profile.email);
+    triggerToast(t.toast.emailCopiedTitle, profile.email);
   };
 
   // Unduh File CV Ringkas Secara Langsung
   const handleDownloadCvFile = () => {
-    const cvContent = `CURRICULUM VITAE - ${profile.fullName.toUpperCase()}
+    const cvContent = `${t.cvModal.docTitle} - ${profile.fullName.toUpperCase()}
 ============================================================
-Nama        : ${profile.fullName}
-Profesi     : ${profile.profession}
-Institusi   : ${profile.institution} - ${profile.studyProgram}
-Lokasi      : ${profile.location}
-Email       : ${profile.email}
+${t.cvModal.docName}        : ${profile.fullName}
+${t.cvModal.docProfession}  : ${profile.profession}
+${t.cvModal.docInstitution} : ${profile.institution} - ${profile.studyProgram}
+${t.cvModal.docLocation}    : ${profile.location}
+${t.cvModal.docEmail}       : ${profile.email}
 GitHub      : ${profile.socials.github}
 LinkedIn    : ${profile.socials.linkedin}
 
-RINGKASAN PROFIL
+${t.cvModal.docProfileSummary}
 ------------------------------------------------------------
 ${profile.aboutIntro}
 
-KEAHLIAN TEKNIS
+${t.cvModal.docSkills}
 ------------------------------------------------------------
 ${skills.map((s) => `- ${s.name} (${s.category})`).join('\n')}
 
-PENDIDIKAN
+${t.cvModal.docEducation}
 ------------------------------------------------------------
 ${education
   .map(
     (e) =>
-      `- [${e.level || 'Pendidikan'}] ${e.institution}${e.degree ? ` — ${e.degree}` : ''} (${
-        e.period
-      })`
+      `- [${levelLabels[e.level] || t.cvModal.docEducationFallback}] ${e.institution}${
+        e.degree ? ` — ${e.degree}` : ''
+      } (${e.period})`
   )
   .join('\n')}
 
-PROYEK UNGGULAN
+${t.cvModal.docProjects}
 ------------------------------------------------------------
 ${projects
   .map((p, idx) => `${idx + 1}. ${p.title} (${p.technologies.join(', ')})`)
@@ -796,27 +833,24 @@ ${projects
     URL.revokeObjectURL(url);
 
     setCvModalOpen(false);
-    triggerToast('CV berhasil diunduh!', `CV_${profile.fullName.replace(/\s+/g, '_')}.txt`);
+    triggerToast(t.toast.cvDownloadedTitle, `CV_${profile.fullName.replace(/\s+/g, '_')}.txt`);
   };
 
   // Validasi & Submit Form Kontak
   const handleContactSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const errors: FormErrors = {};
-    if (!contactForm.name.trim()) errors.name = 'Nama wajib diisi';
+    if (!contactForm.name.trim()) errors.name = t.contact.formNameErr;
     if (!contactForm.email.trim() || !contactForm.email.includes('@')) {
-      errors.email = 'Masukkan alamat email yang valid';
+      errors.email = t.contact.formEmailErr;
     }
-    if (!contactForm.subject.trim()) errors.subject = 'Subjek pesan wajib diisi';
-    if (!contactForm.message.trim()) errors.message = 'Pesan tidak boleh kosong';
+    if (!contactForm.subject.trim()) errors.subject = t.contact.formSubjectErr;
+    if (!contactForm.message.trim()) errors.message = t.contact.formMessageErr;
 
     setFormErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
-    triggerToast(
-      'Pesan berhasil dikirim!',
-      `Terima kasih ${contactForm.name}, saya akan segera membalas pesan Anda.`
-    );
+    triggerToast(t.toast.contactSentTitle, t.toast.contactSentSubtitle(contactForm.name));
     setContactForm({ name: '', email: '', subject: '', message: '' });
   };
 
@@ -830,17 +864,17 @@ ${projects
   const aboutHighlights = [
     {
       icon: MapPin,
-      label: 'Lokasi',
+      label: t.about.locationLabel,
       value: profile.location
     },
     {
       icon: GraduationCap,
-      label: 'Institusi',
+      label: t.about.institutionLabel,
       value: `${profile.institution}`
     },
     {
       icon: Code2,
-      label: 'Fokus Utama',
+      label: t.about.focusLabel,
       value: profile.focusArea
     }
   ];
@@ -877,7 +911,9 @@ ${projects
         <AdminPage
           data={portfolioData}
           isDark={isDark}
+          lang={lang}
           onToggleTheme={() => setIsDark(!isDark)}
+          onToggleLang={handleToggleLanguage}
           onSave={handleSavePortfolioData}
           onResetDefault={handleResetDefaultData}
           onExitAdmin={exitAdminPage}
@@ -931,7 +967,7 @@ ${projects
                     {restName && <span className="text-blue-500">{restName}</span>}
                   </span>
                   <span className="text-[10px] font-mono text-slate-400 hidden sm:inline">
-                    IT Portfolio
+                    {t.nav.portfolioSubtitle}
                   </span>
                 </div>
               </a>
@@ -944,7 +980,7 @@ ${projects
                     : 'bg-slate-100/90 border-slate-200'
                 }`}
               >
-                {NAV_LINKS.map((link) => {
+                {navLinks.map((link) => {
                   const active = activeSection === link.id;
                   return (
                     <a
@@ -965,14 +1001,28 @@ ${projects
                 })}
               </nav>
 
-              {/* Kanan: Toggle Theme, Download CV, & Mobile Menu */}
-              <div className="flex items-center gap-2.5">
+              {/* Kanan: Toggle Bahasa, Toggle Theme, Download CV, & Mobile Menu */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleToggleLanguage}
+                  aria-label={t.nav.switchLanguage}
+                  title={t.nav.switchLanguage}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-mono font-semibold transition-all cursor-pointer ${
+                    isDark
+                      ? 'bg-[#0D1224] border-slate-800 text-blue-400 hover:border-blue-500/40'
+                      : 'bg-slate-100 border-slate-200 text-blue-700 hover:bg-slate-200'
+                  }`}
+                >
+                  <Languages className="w-3.5 h-3.5" />
+                  <span>{lang.toUpperCase()}</span>
+                </button>
 
                 <button
                   type="button"
                   onClick={() => setIsDark(!isDark)}
-                  aria-label={isDark ? 'Aktifkan Light Mode' : 'Aktifkan Dark Mode'}
-                  title={isDark ? 'Beralih ke Light Mode' : 'Beralih ke Dark Mode'}
+                  aria-label={isDark ? t.nav.switchToLight : t.nav.switchToDark}
+                  title={isDark ? t.nav.switchToLight : t.nav.switchToDark}
                   className={`p-2.5 rounded-xl border transition-all cursor-pointer ${
                     isDark
                       ? 'bg-[#0D1224] border-slate-800 text-amber-400 hover:border-slate-700'
@@ -988,13 +1038,13 @@ ${projects
                   className="hidden sm:inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white text-sm font-semibold shadow-lg shadow-blue-600/20 transition-all active:scale-[0.98] cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Download CV</span>
+                  <span>{t.nav.downloadCv}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                  aria-label="Toggle Menu"
+                  aria-label={t.nav.toggleMenu}
                   className={`lg:hidden p-2.5 rounded-xl border transition-colors cursor-pointer ${
                     isDark
                       ? 'bg-[#0D1224] border-slate-800 text-slate-200'
@@ -1015,7 +1065,7 @@ ${projects
                     : 'bg-white/95 border-slate-200 backdrop-blur-xl'
                 }`}
               >
-                {NAV_LINKS.map((link) => (
+                {navLinks.map((link) => (
                   <a
                     key={link.id}
                     href={link.href}
@@ -1042,7 +1092,7 @@ ${projects
                     className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 text-white text-sm font-semibold"
                   >
                     <Download className="w-4 h-4" />
-                    <span>Download CV</span>
+                    <span>{t.nav.downloadCv}</span>
                   </button>
                 </div>
               </div>
@@ -1074,10 +1124,10 @@ ${projects
 
                   <div className="space-y-3">
                     <p className="text-sm sm:text-base font-mono text-blue-400 tracking-wide">
-                      Selamat Datang di Portofolio Saya
+                      {t.hero.welcome}
                     </p>
                     <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.12]">
-                      Hi, I&apos;m{' '}
+                      {t.hero.greeting}{' '}
                       <span className="bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-500 bg-clip-text text-transparent">
                         {profile.fullName}
                       </span>
@@ -1085,7 +1135,7 @@ ${projects
 
                     <div className="flex items-center gap-2 text-xl sm:text-2xl lg:text-3xl font-bold pt-1">
                       <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>
-                        A Passionate
+                        {t.hero.rolePrefix}
                       </span>
                       <span className="font-mono text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">
                         {displayedRole}
@@ -1108,7 +1158,7 @@ ${projects
                       onClick={(e) => handleSmoothScroll(e, 'projects')}
                       className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold text-sm sm:text-base shadow-lg shadow-blue-600/25 transition-all hover:-translate-y-0.5"
                     >
-                      <span>Explore My Work</span>
+                      <span>{t.hero.exploreWork}</span>
                       <ArrowUpRight className="w-4 h-4" />
                     </a>
 
@@ -1122,13 +1172,13 @@ ${projects
                       }`}
                     >
                       <Mail className="w-4 h-4 text-blue-400" />
-                      <span>Contact Me</span>
+                      <span>{t.hero.contactMe}</span>
                     </a>
                   </div>
 
                   <div className="pt-3 flex items-center gap-4">
                     <span className="text-xs font-mono uppercase tracking-wider text-slate-500">
-                      Connect:
+                      {t.hero.connect}
                     </span>
                     <div className="flex items-center gap-2.5">
                       {[
@@ -1160,7 +1210,7 @@ ${projects
 
                 {/* Kolom Kanan: Foto Profil Sudut Melengkung */}
                 <div className="lg:col-span-5">
-                  <DeveloperProfileCard isDark={isDark} profile={profile} />
+                  <DeveloperProfileCard isDark={isDark} profile={profile} lang={lang} />
                 </div>
               </div>
             </section>
@@ -1173,10 +1223,10 @@ ${projects
                 <div className="mb-10 sm:mb-12">
                   <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-blue-400 mb-2">
                     <User className="w-3.5 h-3.5" />
-                    <span>About Me</span>
+                    <span>{t.about.eyebrow}</span>
                   </div>
                   <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
-                    Mengenal Lebih Dekat
+                    {t.about.heading}
                   </h2>
                 </div>
 
@@ -1187,7 +1237,7 @@ ${projects
                   >
                     <div className="space-y-4">
                       <h3 className="text-xl sm:text-2xl font-bold">
-                        {profile.profession} dengan Semangat Membangun Solusi Digital
+                        {profile.profession} {t.about.cardHeadlineSuffix}
                       </h3>
                       <p
                         className={`text-sm sm:text-base leading-relaxed ${
@@ -1233,24 +1283,11 @@ ${projects
                     <div>
                       <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-purple-500/10 border border-purple-500/20 text-purple-400 text-xs font-mono mb-4">
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>Minat &amp; Eksplorasi</span>
+                        <span>{t.about.focusBadge}</span>
                       </div>
-                      <h3 className="text-lg font-bold mb-4">Fokus Pengembangan</h3>
+                      <h3 className="text-lg font-bold mb-4">{t.about.focusTitle}</h3>
                       <ul className="space-y-3.5 text-sm">
-                        {[
-                          {
-                            title: 'Modern Web Development',
-                            desc: 'Membangun antarmuka responsif, cepat, dan ramah pengguna.'
-                          },
-                          {
-                            title: 'Software Programming',
-                            desc: 'Penerapan struktur data, OOP, dan algoritma yang bersih.'
-                          },
-                          {
-                            title: 'Database & Image Processing',
-                            desc: 'Pengelolaan data MySQL serta pengolahan citra dengan Python.'
-                          }
-                        ].map((focus) => (
+                        {t.about.focusItems.map((focus) => (
                           <li
                             key={focus.title}
                             className={`p-3.5 rounded-xl border ${
@@ -1284,18 +1321,17 @@ ${projects
                 <div className="mb-10 sm:mb-12">
                   <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-purple-400 mb-2">
                     <Code2 className="w-3.5 h-3.5" />
-                    <span>My Skills</span>
+                    <span>{t.skills.eyebrow}</span>
                   </div>
                   <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
-                    Keahlian &amp; Teknologi
+                    {t.skills.heading}
                   </h2>
                   <p
                     className={`mt-2 max-w-2xl text-sm sm:text-base ${
                       isDark ? 'text-slate-400' : 'text-slate-600'
                     }`}
                   >
-                    Bahasa pemrograman, teknologi web, dan sistem manajemen basis data yang saya
-                    kuasai dan terapkan dalam berbagai proyek akademik maupun mandiri.
+                    {t.skills.subtitle}
                   </p>
                 </div>
 
@@ -1366,18 +1402,17 @@ ${projects
                   <div>
                     <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-blue-400 mb-2">
                       <FolderGit2 className="w-3.5 h-3.5" />
-                      <span>My Projects</span>
+                      <span>{t.projects.eyebrow}</span>
                     </div>
                     <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
-                      Proyek Pilihan
+                      {t.projects.heading}
                     </h2>
                     <p
                       className={`mt-2 max-w-xl text-sm sm:text-base ${
                         isDark ? 'text-slate-400' : 'text-slate-600'
                       }`}
                     >
-                      Kumpulan karya pengembangan aplikasi web dan pemrograman yang dirancang untuk
-                      menyelesaikan kebutuhan nyata.
+                      {t.projects.subtitle}
                     </p>
                   </div>
 
@@ -1403,7 +1438,7 @@ ${projects
                               : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
-                          {cat}
+                          {cat === 'All' ? t.projects.filterAll : cat}
                         </button>
                       );
                     })}
@@ -1492,7 +1527,7 @@ ${projects
                               onClick={() => setSelectedProject(project)}
                               className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-sm font-semibold shadow-md shadow-blue-600/20 transition-all cursor-pointer"
                             >
-                              <span>View Project</span>
+                              <span>{t.projects.viewProject}</span>
                               <ArrowUpRight className="w-4 h-4" />
                             </button>
                             <a
@@ -1525,23 +1560,25 @@ ${projects
                 <div className="mb-10 sm:mb-12">
                   <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-purple-400 mb-2">
                     <GraduationCap className="w-3.5 h-3.5" />
-                    <span>Education</span>
+                    <span>{t.education.eyebrow}</span>
                   </div>
                   <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
-                    Riwayat Pendidikan
+                    {t.education.heading}
                   </h2>
                   <p
                     className={`mt-2 max-w-2xl text-sm sm:text-base ${
                       isDark ? 'text-slate-400' : 'text-slate-600'
                     }`}
                   >
-                    Latar belakang akademik dan fokus pembelajaran di bidang Teknologi Informasi.
+                    {t.education.subtitle}
                   </p>
                 </div>
 
                 <div className="relative pl-6 sm:pl-8 border-l-2 border-blue-500/30 space-y-8">
                   {education.map((edu) => {
-                    const isActiveEdu = edu.status.toLowerCase().includes('aktif');
+                    const isActiveEdu =
+                      edu.status.toLowerCase().includes('aktif') ||
+                      edu.status.toLowerCase().includes('active');
                     return (
                       <div key={edu.id} className="relative">
                         <div
@@ -1555,7 +1592,7 @@ ${projects
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-purple-400 bg-purple-500/10 border border-purple-500/20 px-3 py-1 rounded-full">
                                 <GraduationCap className="w-3.5 h-3.5" />
-                                <span>{edu.level || 'Perguruan Tinggi'}</span>
+                                <span>{levelLabels[edu.level] || edu.level || 'Perguruan Tinggi'}</span>
                               </span>
                               <div className="inline-flex items-center gap-2 text-xs font-mono text-blue-400 bg-blue-500/10 border border-blue-500/20 px-3 py-1 rounded-full">
                                 <Calendar className="w-3.5 h-3.5" />
@@ -1632,18 +1669,17 @@ ${projects
                 <div className="mb-10 sm:mb-12">
                   <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-blue-400 mb-2">
                     <Mail className="w-3.5 h-3.5" />
-                    <span>Contact</span>
+                    <span>{t.contact.eyebrow}</span>
                   </div>
                   <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
-                    Mari Terhubung &amp; Berkolaborasi
+                    {t.contact.heading}
                   </h2>
                   <p
                     className={`mt-2 max-w-2xl text-sm sm:text-base ${
                       isDark ? 'text-slate-400' : 'text-slate-600'
                     }`}
                   >
-                    Punya pertanyaan, ide proyek pengembangan web, atau peluang kolaborasi? Jangan
-                    ragu untuk mengirim pesan melalui formulir di bawah ini.
+                    {t.contact.subtitle}
                   </p>
                 </div>
 
@@ -1651,14 +1687,13 @@ ${projects
                   <div className="lg:col-span-5 space-y-5">
                     <InteractiveCard isDark={isDark} className="p-6 sm:p-8 space-y-6">
                       <div>
-                        <h3 className="text-xl font-bold">Informasi Kontak</h3>
+                        <h3 className="text-xl font-bold">{t.contact.infoTitle}</h3>
                         <p
                           className={`text-sm mt-1.5 ${
                             isDark ? 'text-slate-400' : 'text-slate-600'
                           }`}
                         >
-                          Anda juga dapat menghubungi saya langsung melalui email atau media sosial
-                          berikut:
+                          {t.contact.infoDesc}
                         </p>
                       </div>
 
@@ -1670,7 +1705,9 @@ ${projects
                         }`}
                       >
                         <div className="min-w-0">
-                          <div className="text-xs font-mono text-blue-400">Email Resmi</div>
+                          <div className="text-xs font-mono text-blue-400">
+                            {t.contact.officialEmail}
+                          </div>
                           <div className="text-sm font-semibold truncate mt-0.5">
                             {profile.email}
                           </div>
@@ -1678,11 +1715,11 @@ ${projects
                         <button
                           type="button"
                           onClick={handleCopyEmail}
-                          title="Salin email"
+                          title={t.contact.copyTitle}
                           className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors cursor-pointer"
                         >
                           <Copy className="w-3.5 h-3.5" />
-                          <span>Salin</span>
+                          <span>{t.contact.copyBtn}</span>
                         </button>
                       </div>
 
@@ -1697,14 +1734,16 @@ ${projects
                           <MapPin className="w-5 h-5" />
                         </div>
                         <div>
-                          <div className="text-xs font-mono text-slate-400">Domisili</div>
+                          <div className="text-xs font-mono text-slate-400">
+                            {t.contact.domicile}
+                          </div>
                           <div className="text-sm font-semibold">{profile.location}</div>
                         </div>
                       </div>
 
                       <div className="pt-2">
                         <div className="text-xs font-mono uppercase tracking-wider text-slate-400 mb-3">
-                          Media Sosial
+                          {t.contact.socials}
                         </div>
                         <div className="grid grid-cols-3 gap-3">
                           {[
@@ -1758,12 +1797,12 @@ ${projects
                             htmlFor="name"
                             className="block text-xs font-mono uppercase tracking-wider mb-2"
                           >
-                            Nama Lengkap
+                            {t.contact.formName}
                           </label>
                           <input
                             id="name"
                             type="text"
-                            placeholder="Masukkan nama Anda"
+                            placeholder={t.contact.formNamePlaceholder}
                             value={contactForm.name}
                             onChange={(e) =>
                               setContactForm({ ...contactForm, name: e.target.value })
@@ -1784,12 +1823,12 @@ ${projects
                             htmlFor="email"
                             className="block text-xs font-mono uppercase tracking-wider mb-2"
                           >
-                            Alamat Email
+                            {t.contact.formEmail}
                           </label>
                           <input
                             id="email"
                             type="email"
-                            placeholder="nama@email.com"
+                            placeholder={t.contact.formEmailPlaceholder}
                             value={contactForm.email}
                             onChange={(e) =>
                               setContactForm({ ...contactForm, email: e.target.value })
@@ -1811,12 +1850,12 @@ ${projects
                           htmlFor="subject"
                           className="block text-xs font-mono uppercase tracking-wider mb-2"
                         >
-                          Subjek
+                          {t.contact.formSubject}
                         </label>
                         <input
                           id="subject"
                           type="text"
-                          placeholder="Contoh: Kolaborasi Proyek Web / Diskusi Teknologi"
+                          placeholder={t.contact.formSubjectPlaceholder}
                           value={contactForm.subject}
                           onChange={(e) =>
                             setContactForm({ ...contactForm, subject: e.target.value })
@@ -1837,12 +1876,12 @@ ${projects
                           htmlFor="message"
                           className="block text-xs font-mono uppercase tracking-wider mb-2"
                         >
-                          Pesan
+                          {t.contact.formMessage}
                         </label>
                         <textarea
                           id="message"
                           rows={4}
-                          placeholder="Tuliskan detail pesan atau kebutuhan Anda di sini..."
+                          placeholder={t.contact.formMessagePlaceholder}
                           value={contactForm.message}
                           onChange={(e) =>
                             setContactForm({ ...contactForm, message: e.target.value })
@@ -1863,7 +1902,7 @@ ${projects
                         className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold text-sm shadow-lg shadow-blue-600/25 transition-all active:scale-[0.98] cursor-pointer"
                       >
                         <Send className="w-4 h-4" />
-                        <span>Kirim Pesan</span>
+                        <span>{t.contact.submitBtn}</span>
                       </button>
                     </form>
                   </InteractiveCard>
@@ -1886,7 +1925,7 @@ ${projects
                   {profile.monogram}
                 </div>
                 <p className={`text-xs sm:text-sm ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                  © 2026 {profile.fullName}. All Rights Reserved.
+                  © 2026 {profile.fullName}. {t.footer.rights}
                 </p>
               </div>
 
@@ -1899,7 +1938,7 @@ ${projects
                     : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
                 }`}
               >
-                <span>Back to Top</span>
+                <span>{t.footer.backToTop}</span>
                 <ArrowUp className="w-4 h-4 text-blue-400" />
               </button>
             </div>
@@ -1909,7 +1948,7 @@ ${projects
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              aria-label="Kembali ke atas"
+              aria-label={t.footer.backToTopAria}
               className="fixed bottom-6 left-6 z-40 p-3 rounded-2xl bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-xl shadow-blue-600/30 hover:scale-105 transition-transform cursor-pointer"
             >
               <ArrowUp className="w-5 h-5" />
@@ -1921,6 +1960,7 @@ ${projects
             project={selectedProject}
             onClose={() => setSelectedProject(null)}
             isDark={isDark}
+            lang={lang}
           />
 
           {/* Modal Preview & Unduh CV */}
@@ -1928,7 +1968,8 @@ ${projects
             isOpen={cvModalOpen}
             onClose={() => setCvModalOpen(false)}
             isDark={isDark}
-            data={portfolioData}
+            data={localizedData}
+            lang={lang}
             onDownloadFile={handleDownloadCvFile}
           />
         </div>

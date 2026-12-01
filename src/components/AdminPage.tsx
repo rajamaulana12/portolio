@@ -7,6 +7,7 @@ import {
   Code2,
   FolderGit2,
   GraduationCap,
+  Languages,
   Pencil,
   Plus,
   RotateCcw,
@@ -17,6 +18,11 @@ import {
   User,
   X
 } from 'lucide-react';
+import {
+  EDUCATION_LEVEL_LABELS,
+  UI_TEXT,
+  type Language
+} from '../data/i18n';
 import {
   EDUCATION_LEVELS,
   PROJECT_ICON_MAP,
@@ -36,7 +42,9 @@ import {
 interface AdminPageProps {
   data: PortfolioData;
   isDark: boolean;
+  lang: Language;
   onToggleTheme: () => void;
+  onToggleLang: () => void;
   onSave: (nextData: PortfolioData, message?: string) => void;
   onResetDefault: () => void;
   onExitAdmin: () => void;
@@ -48,12 +56,16 @@ type AdminTab = 'profile' | 'skills' | 'projects' | 'education';
 export default function AdminPage({
   data,
   isDark,
+  lang,
   onToggleTheme,
+  onToggleLang,
   onSave,
   onResetDefault,
   onExitAdmin,
   onToast
 }: AdminPageProps) {
+  const t = UI_TEXT[lang].admin;
+  const levelLabels = EDUCATION_LEVEL_LABELS[lang];
   const [activeTab, setActiveTab] = useState<AdminTab>('profile');
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -75,11 +87,11 @@ export default function AdminPage({
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      onToast('Format tidak didukung', 'Pilih file gambar JPG, PNG, atau WebP.');
+      onToast(t.messages.invalidFileTitle, t.messages.invalidFileDesc);
       return;
     }
     if (file.size > 4 * 1024 * 1024) {
-      onToast('Ukuran foto terlalu besar', 'Gunakan gambar maksimal 4 MB.');
+      onToast(t.messages.fileTooLargeTitle, t.messages.fileTooLargeDesc);
       return;
     }
 
@@ -88,10 +100,7 @@ export default function AdminPage({
       if (typeof reader.result === 'string') {
         const updatedProfile = { ...profileForm, photoSrc: reader.result };
         setProfileForm(updatedProfile);
-        onSave(
-          { ...data, profile: updatedProfile },
-          'Foto profil berhasil ditambahkan dan disimpan!'
-        );
+        onSave({ ...data, profile: updatedProfile }, t.messages.photoSaved);
       }
     };
     reader.readAsDataURL(file);
@@ -100,7 +109,7 @@ export default function AdminPage({
   const handleRemovePhoto = () => {
     const updatedProfile = { ...profileForm, photoSrc: null };
     setProfileForm(updatedProfile);
-    onSave({ ...data, profile: updatedProfile }, 'Foto profil dikembalikan ke avatar bawaan.');
+    onSave({ ...data, profile: updatedProfile }, t.messages.photoRemoved);
   };
 
   const handleSaveProfile = (e: FormEvent) => {
@@ -115,7 +124,7 @@ export default function AdminPage({
       rotatingRoles: parsedRoles.length > 0 ? parsedRoles : ['Web Developer']
     };
     setProfileForm(updatedProfile);
-    onSave({ ...data, profile: updatedProfile }, 'Data profil & foto berhasil disimpan!');
+    onSave({ ...data, profile: updatedProfile }, t.messages.profileSaved);
   };
 
   // ==========================================================================
@@ -153,7 +162,7 @@ export default function AdminPage({
   const handleSubmitSkill = (e: FormEvent) => {
     e.preventDefault();
     if (!skillName.trim()) {
-      onToast('Nama keahlian wajib diisi', 'Masukkan nama bahasa atau teknologi.');
+      onToast(t.messages.skillRequiredTitle, t.messages.skillRequiredDesc);
       return;
     }
 
@@ -175,14 +184,14 @@ export default function AdminPage({
 
     onSave(
       { ...data, skills: nextSkills },
-      editingSkillId ? 'Keahlian berhasil diperbarui!' : 'Keahlian baru berhasil ditambahkan!'
+      editingSkillId ? t.messages.skillUpdated : t.messages.skillAdded
     );
     resetSkillForm();
   };
 
   const handleDeleteSkill = (id: string) => {
     const nextSkills = data.skills.filter((s) => s.id !== id);
-    onSave({ ...data, skills: nextSkills }, 'Keahlian berhasil dihapus.');
+    onSave({ ...data, skills: nextSkills }, t.messages.skillDeleted);
     if (editingSkillId === id) resetSkillForm();
   };
 
@@ -238,7 +247,7 @@ export default function AdminPage({
   const handleSubmitProject = (e: FormEvent) => {
     e.preventDefault();
     if (!projTitle.trim()) {
-      onToast('Judul proyek wajib diisi', 'Masukkan nama proyek Anda.');
+      onToast(t.messages.projRequiredTitle, t.messages.projRequiredDesc);
       return;
     }
 
@@ -279,14 +288,14 @@ export default function AdminPage({
 
     onSave(
       { ...data, projects: nextProjects },
-      editingProjectId ? 'Proyek berhasil diperbarui!' : 'Proyek baru berhasil ditambahkan!'
+      editingProjectId ? t.messages.projUpdated : t.messages.projAdded
     );
     resetProjectForm();
   };
 
   const handleDeleteProject = (id: string) => {
     const nextProjects = data.projects.filter((p) => p.id !== id);
-    onSave({ ...data, projects: nextProjects }, 'Proyek berhasil dihapus.');
+    onSave({ ...data, projects: nextProjects }, t.messages.projDeleted);
     if (editingProjectId === id) resetProjectForm();
   };
 
@@ -337,7 +346,7 @@ export default function AdminPage({
   const handleSubmitEdu = (e: FormEvent) => {
     e.preventDefault();
     if (!eduInstitution.trim()) {
-      onToast('Data belum lengkap', 'Nama sekolah / institusi wajib diisi.');
+      onToast(t.messages.eduRequiredTitle, t.messages.eduRequiredDesc);
       return;
     }
 
@@ -364,14 +373,14 @@ export default function AdminPage({
 
     onSave(
       { ...data, education: nextEdu },
-      editingEduId ? 'Riwayat pendidikan diperbarui!' : 'Riwayat pendidikan ditambahkan!'
+      editingEduId ? t.messages.eduUpdated : t.messages.eduAdded
     );
     resetEduForm();
   };
 
   const handleDeleteEdu = (id: string) => {
     const nextEdu = data.education.filter((item) => item.id !== id);
-    onSave({ ...data, education: nextEdu }, 'Riwayat pendidikan dihapus.');
+    onSave({ ...data, education: nextEdu }, t.messages.eduDeleted);
     if (editingEduId === id) resetEduForm();
   };
 
@@ -381,7 +390,7 @@ export default function AdminPage({
     const nextEdu = [...data.education];
     const [moved] = nextEdu.splice(index, 1);
     nextEdu.splice(targetIndex, 0, moved);
-    onSave({ ...data, education: nextEdu }, 'Urutan riwayat pendidikan diperbarui.');
+    onSave({ ...data, education: nextEdu }, t.messages.eduMoved);
   };
 
   // Shared Styling Helpers
@@ -425,21 +434,34 @@ export default function AdminPage({
               }`}
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Kembali ke Website</span>
+              <span>{t.backToSite}</span>
             </button>
             <div className="hidden sm:block">
-              <h1 className="font-bold text-base leading-tight">Panel Admin Portofolio</h1>
-              <p className="text-[11px] font-mono text-slate-400">
-                Kelola Profil, Foto, Keahlian, Proyek &amp; Pendidikan
-              </p>
+              <h1 className="font-bold text-base leading-tight">{t.title}</h1>
+              <p className="text-[11px] font-mono text-slate-400">{t.subtitle}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
             <button
               type="button"
+              onClick={onToggleLang}
+              aria-label={UI_TEXT[lang].nav.switchLanguage}
+              title={UI_TEXT[lang].nav.switchLanguage}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-mono font-semibold transition-colors cursor-pointer ${
+                isDark
+                  ? 'bg-[#0D1224] border-slate-800 text-blue-400 hover:border-blue-500/40'
+                  : 'bg-slate-100 border-slate-200 text-blue-700 hover:bg-slate-200'
+              }`}
+            >
+              <Languages className="w-3.5 h-3.5" />
+              <span>{lang.toUpperCase()}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={onToggleTheme}
-              aria-label="Ubah tema"
+              aria-label={t.themeAria}
               className={`p-2.5 rounded-xl border transition-colors cursor-pointer ${
                 isDark
                   ? 'bg-[#0D1224] border-slate-800 text-amber-400 hover:border-slate-700'
@@ -460,7 +482,7 @@ export default function AdminPage({
                 }`}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Default</span>
+                <span>{t.resetBtn}</span>
               </button>
             ) : (
               <div className="flex items-center gap-1.5">
@@ -473,7 +495,7 @@ export default function AdminPage({
                   }}
                   className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
                 >
-                  Ya, Reset
+                  {t.confirmResetBtn}
                 </button>
                 <button
                   type="button"
@@ -482,7 +504,7 @@ export default function AdminPage({
                     isDark ? 'border-slate-700 text-slate-300' : 'border-slate-300 text-slate-700'
                   }`}
                 >
-                  Batal
+                  {t.cancelBtn}
                 </button>
               </div>
             )}
@@ -498,12 +520,12 @@ export default function AdminPage({
           }`}
         >
           {[
-            { id: 'profile' as const, label: 'Profil & Foto', icon: User },
-            { id: 'skills' as const, label: `Keahlian (${data.skills.length})`, icon: Code2 },
-            { id: 'projects' as const, label: `Proyek (${data.projects.length})`, icon: FolderGit2 },
+            { id: 'profile' as const, label: t.tabs.profile, icon: User },
+            { id: 'skills' as const, label: `${t.tabs.skills} (${data.skills.length})`, icon: Code2 },
+            { id: 'projects' as const, label: `${t.tabs.projects} (${data.projects.length})`, icon: FolderGit2 },
             {
               id: 'education' as const,
-              label: `Pendidikan (${data.education.length})`,
+              label: `${t.tabs.education} (${data.education.length})`,
               icon: GraduationCap
             }
           ].map((tab) => {
@@ -537,11 +559,8 @@ export default function AdminPage({
             {/* Kartu Upload Foto Profil */}
             <div className={`lg:col-span-4 ${cardCls} space-y-5`}>
               <div>
-                <h2 className="text-lg font-bold">Foto Profil Hero</h2>
-                <p className="text-xs text-slate-400 mt-1">
-                  Foto yang Anda unggah di sini akan langsung menggantikan avatar bawaan di halaman
-                  utama website.
-                </p>
+                <h2 className="text-lg font-bold">{t.profile.photoTitle}</h2>
+                <p className="text-xs text-slate-400 mt-1">{t.profile.photoDesc}</p>
               </div>
 
               <input
@@ -563,9 +582,7 @@ export default function AdminPage({
                   ) : (
                     <div className="text-center p-4">
                       <Camera className="w-10 h-10 text-blue-400 mx-auto mb-2" />
-                      <p className="text-xs text-slate-400">
-                        Belum ada foto diunggah (menampilkan avatar SVG bawaan)
-                      </p>
+                      <p className="text-xs text-slate-400">{t.profile.noPhoto}</p>
                     </div>
                   )}
                 </div>
@@ -577,7 +594,7 @@ export default function AdminPage({
                     className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white text-xs sm:text-sm font-semibold cursor-pointer"
                   >
                     <Camera className="w-4 h-4" />
-                    <span>{profileForm.photoSrc ? 'Ganti Foto' : 'Tambah Foto'}</span>
+                    <span>{profileForm.photoSrc ? t.profile.changePhoto : t.profile.addPhoto}</span>
                   </button>
 
                   {profileForm.photoSrc && (
@@ -591,7 +608,7 @@ export default function AdminPage({
                       }`}
                     >
                       <Trash2 className="w-4 h-4" />
-                      <span>Hapus</span>
+                      <span>{t.profile.removePhoto}</span>
                     </button>
                   )}
                 </div>
@@ -600,11 +617,11 @@ export default function AdminPage({
 
             {/* Form Edit Identitas & Teks Profil */}
             <form onSubmit={handleSaveProfile} className={`lg:col-span-8 ${cardCls} space-y-4`}>
-              <h2 className="text-lg font-bold">Edit Informasi Profil &amp; Kontak</h2>
+              <h2 className="text-lg font-bold">{t.profile.formTitle}</h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className={labelCls}>Nama Lengkap</label>
+                  <label className={labelCls}>{t.profile.fullName}</label>
                   <input
                     type="text"
                     className={inputCls}
@@ -613,7 +630,7 @@ export default function AdminPage({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Monogram (2 Huruf)</label>
+                  <label className={labelCls}>{t.profile.monogram}</label>
                   <input
                     type="text"
                     maxLength={3}
@@ -623,7 +640,7 @@ export default function AdminPage({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Profesi / Peran</label>
+                  <label className={labelCls}>{t.profile.profession}</label>
                   <input
                     type="text"
                     className={inputCls}
@@ -632,7 +649,7 @@ export default function AdminPage({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Status Ketersediaan</label>
+                  <label className={labelCls}>{t.profile.status}</label>
                   <input
                     type="text"
                     className={inputCls}
@@ -641,7 +658,7 @@ export default function AdminPage({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Institusi</label>
+                  <label className={labelCls}>{t.profile.institution}</label>
                   <input
                     type="text"
                     className={inputCls}
@@ -652,7 +669,7 @@ export default function AdminPage({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Program Studi</label>
+                  <label className={labelCls}>{t.profile.studyProgram}</label>
                   <input
                     type="text"
                     className={inputCls}
@@ -663,7 +680,7 @@ export default function AdminPage({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Lokasi</label>
+                  <label className={labelCls}>{t.profile.location}</label>
                   <input
                     type="text"
                     className={inputCls}
@@ -672,7 +689,7 @@ export default function AdminPage({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Email Resmi</label>
+                  <label className={labelCls}>{t.profile.email}</label>
                   <input
                     type="email"
                     className={inputCls}
@@ -683,7 +700,7 @@ export default function AdminPage({
               </div>
 
               <div>
-                <label className={labelCls}>Peran Animasi Typewriter (pisahkan dengan koma)</label>
+                <label className={labelCls}>{t.profile.roles}</label>
                 <input
                   type="text"
                   className={inputCls}
@@ -693,7 +710,7 @@ export default function AdminPage({
               </div>
 
               <div>
-                <label className={labelCls}>Bio Singkat Hero</label>
+                <label className={labelCls}>{t.profile.heroBio}</label>
                 <textarea
                   rows={2}
                   className={inputCls}
@@ -703,7 +720,7 @@ export default function AdminPage({
               </div>
 
               <div>
-                <label className={labelCls}>Paragraf Tentang Saya (Intro)</label>
+                <label className={labelCls}>{t.profile.aboutIntro}</label>
                 <textarea
                   rows={3}
                   className={inputCls}
@@ -713,7 +730,7 @@ export default function AdminPage({
               </div>
 
               <div>
-                <label className={labelCls}>Paragraf Cerita Belajar</label>
+                <label className={labelCls}>{t.profile.aboutStory}</label>
                 <textarea
                   rows={3}
                   className={inputCls}
@@ -724,7 +741,7 @@ export default function AdminPage({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className={labelCls}>URL GitHub</label>
+                  <label className={labelCls}>{t.profile.githubUrl}</label>
                   <input
                     type="url"
                     className={inputCls}
@@ -738,7 +755,7 @@ export default function AdminPage({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>URL LinkedIn</label>
+                  <label className={labelCls}>{t.profile.linkedinUrl}</label>
                   <input
                     type="url"
                     className={inputCls}
@@ -752,7 +769,7 @@ export default function AdminPage({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>URL Instagram</label>
+                  <label className={labelCls}>{t.profile.instagramUrl}</label>
                   <input
                     type="url"
                     className={inputCls}
@@ -773,7 +790,7 @@ export default function AdminPage({
                   className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white text-sm font-semibold shadow-lg shadow-blue-600/20 cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
-                  <span>Simpan Perubahan Profil</span>
+                  <span>{t.profile.saveBtn}</span>
                 </button>
               </div>
             </form>
@@ -788,7 +805,7 @@ export default function AdminPage({
             <form onSubmit={handleSubmitSkill} className={`lg:col-span-5 ${cardCls} space-y-4`}>
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold">
-                  {editingSkillId ? 'Edit Keahlian' : 'Tambah Keahlian Baru'}
+                  {editingSkillId ? t.skills.editTitle : t.skills.addTitle}
                 </h2>
                 {editingSkillId && (
                   <button
@@ -796,16 +813,16 @@ export default function AdminPage({
                     onClick={resetSkillForm}
                     className="text-xs text-slate-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" /> Batal
+                    <X className="w-3.5 h-3.5" /> {t.cancelBtn}
                   </button>
                 )}
               </div>
 
               <div>
-                <label className={labelCls}>Nama Teknologi</label>
+                <label className={labelCls}>{t.skills.name}</label>
                 <input
                   type="text"
-                  placeholder="Contoh: React, PHP, Figma"
+                  placeholder={t.skills.namePlaceholder}
                   className={inputCls}
                   value={skillName}
                   onChange={(e) => setSkillName(e.target.value)}
@@ -814,17 +831,17 @@ export default function AdminPage({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className={labelCls}>Kategori</label>
+                  <label className={labelCls}>{t.skills.category}</label>
                   <input
                     type="text"
-                    placeholder="Frontend / Backend"
+                    placeholder={t.skills.categoryPlaceholder}
                     className={inputCls}
                     value={skillCategory}
                     onChange={(e) => setSkillCategory(e.target.value)}
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Tingkat (%)</label>
+                  <label className={labelCls}>{t.skills.level}</label>
                   <input
                     type="number"
                     min={1}
@@ -838,7 +855,7 @@ export default function AdminPage({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className={labelCls}>Ikon</label>
+                  <label className={labelCls}>{t.skills.icon}</label>
                   <select
                     className={inputCls}
                     value={skillIconKey}
@@ -852,7 +869,7 @@ export default function AdminPage({
                   </select>
                 </div>
                 <div>
-                  <label className={labelCls}>Tema Warna</label>
+                  <label className={labelCls}>{t.skills.colorTheme}</label>
                   <select
                     className={inputCls}
                     value={skillColorIndex}
@@ -868,10 +885,10 @@ export default function AdminPage({
               </div>
 
               <div>
-                <label className={labelCls}>Deskripsi Singkat</label>
+                <label className={labelCls}>{t.skills.description}</label>
                 <textarea
                   rows={3}
-                  placeholder="Jelaskan pengalaman Anda dengan teknologi ini..."
+                  placeholder={t.skills.descPlaceholder}
                   className={inputCls}
                   value={skillDesc}
                   onChange={(e) => setSkillDesc(e.target.value)}
@@ -883,12 +900,14 @@ export default function AdminPage({
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white text-sm font-semibold cursor-pointer"
               >
                 {editingSkillId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                <span>{editingSkillId ? 'Simpan Perubahan' : 'Tambah Keahlian'}</span>
+                <span>{editingSkillId ? t.skills.saveBtn : t.skills.addBtn}</span>
               </button>
             </form>
 
             <div className={`lg:col-span-7 ${cardCls} space-y-4`}>
-              <h2 className="text-lg font-bold">Daftar Keahlian ({data.skills.length})</h2>
+              <h2 className="text-lg font-bold">
+                {t.skills.listTitle} ({data.skills.length})
+              </h2>
               <div className="space-y-3">
                 {data.skills.map((skill) => {
                   const Icon = SKILL_ICON_MAP[skill.iconKey] || Code2;
@@ -930,7 +949,7 @@ export default function AdminPage({
                         <button
                           type="button"
                           onClick={() => handleDeleteSkill(skill.id)}
-                          aria-label={`Hapus ${skill.name}`}
+                          aria-label={`Delete ${skill.name}`}
                           className="p-2 rounded-lg border border-slate-700/60 hover:border-rose-500 text-slate-300 hover:text-rose-400 cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -952,7 +971,7 @@ export default function AdminPage({
             <form onSubmit={handleSubmitProject} className={`lg:col-span-5 ${cardCls} space-y-4`}>
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold">
-                  {editingProjectId ? 'Edit Proyek' : 'Tambah Proyek Baru'}
+                  {editingProjectId ? t.projects.editTitle : t.projects.addTitle}
                 </h2>
                 {editingProjectId && (
                   <button
@@ -960,16 +979,16 @@ export default function AdminPage({
                     onClick={resetProjectForm}
                     className="text-xs text-slate-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" /> Batal
+                    <X className="w-3.5 h-3.5" /> {t.cancelBtn}
                   </button>
                 )}
               </div>
 
               <div>
-                <label className={labelCls}>Judul Proyek</label>
+                <label className={labelCls}>{t.projects.title}</label>
                 <input
                   type="text"
-                  placeholder="Contoh: Sistem Absensi Mahasiswa"
+                  placeholder={t.projects.titlePlaceholder}
                   className={inputCls}
                   value={projTitle}
                   onChange={(e) => setProjTitle(e.target.value)}
@@ -978,7 +997,7 @@ export default function AdminPage({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className={labelCls}>Kategori</label>
+                  <label className={labelCls}>{t.projects.category}</label>
                   <select
                     className={inputCls}
                     value={projCategory}
@@ -989,10 +1008,10 @@ export default function AdminPage({
                   </select>
                 </div>
                 <div>
-                  <label className={labelCls}>Label Tag</label>
+                  <label className={labelCls}>{t.projects.tagLabel}</label>
                   <input
                     type="text"
-                    placeholder="Web Portal • Full-Stack"
+                    placeholder={t.projects.tagPlaceholder}
                     className={inputCls}
                     value={projTagLabel}
                     onChange={(e) => setProjTagLabel(e.target.value)}
@@ -1002,7 +1021,7 @@ export default function AdminPage({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className={labelCls}>Ikon Proyek</label>
+                  <label className={labelCls}>{t.projects.icon}</label>
                   <select
                     className={inputCls}
                     value={projIconKey}
@@ -1016,7 +1035,7 @@ export default function AdminPage({
                   </select>
                 </div>
                 <div>
-                  <label className={labelCls}>Warna Gradien</label>
+                  <label className={labelCls}>{t.projects.gradient}</label>
                   <select
                     className={inputCls}
                     value={projStyleIndex}
@@ -1032,10 +1051,10 @@ export default function AdminPage({
               </div>
 
               <div>
-                <label className={labelCls}>Deskripsi Singkat (Kartu)</label>
+                <label className={labelCls}>{t.projects.shortDesc}</label>
                 <textarea
                   rows={2}
-                  placeholder="Ringkasan singkat proyek..."
+                  placeholder={t.projects.shortDescPlaceholder}
                   className={inputCls}
                   value={projShortDesc}
                   onChange={(e) => setProjShortDesc(e.target.value)}
@@ -1043,10 +1062,10 @@ export default function AdminPage({
               </div>
 
               <div>
-                <label className={labelCls}>Deskripsi Lengkap (Modal Detail)</label>
+                <label className={labelCls}>{t.projects.fullDesc}</label>
                 <textarea
                   rows={3}
-                  placeholder="Penjelasan lengkap fitur dan tujuan proyek..."
+                  placeholder={t.projects.fullDescPlaceholder}
                   className={inputCls}
                   value={projFullDesc}
                   onChange={(e) => setProjFullDesc(e.target.value)}
@@ -1054,7 +1073,7 @@ export default function AdminPage({
               </div>
 
               <div>
-                <label className={labelCls}>Teknologi (pisahkan dengan koma)</label>
+                <label className={labelCls}>{t.projects.tech}</label>
                 <input
                   type="text"
                   placeholder="HTML, CSS, JavaScript, MySQL"
@@ -1065,7 +1084,7 @@ export default function AdminPage({
               </div>
 
               <div>
-                <label className={labelCls}>Fitur Utama (1 fitur per baris)</label>
+                <label className={labelCls}>{t.projects.features}</label>
                 <textarea
                   rows={3}
                   placeholder={'Dashboard ringkas\nValidasi otomatis'}
@@ -1077,7 +1096,7 @@ export default function AdminPage({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className={labelCls}>URL Live Demo</label>
+                  <label className={labelCls}>{t.projects.demoUrl}</label>
                   <input
                     type="url"
                     className={inputCls}
@@ -1086,7 +1105,7 @@ export default function AdminPage({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>URL GitHub Repo</label>
+                  <label className={labelCls}>{t.projects.repoUrl}</label>
                   <input
                     type="url"
                     className={inputCls}
@@ -1101,12 +1120,14 @@ export default function AdminPage({
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white text-sm font-semibold cursor-pointer"
               >
                 {editingProjectId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                <span>{editingProjectId ? 'Simpan Perubahan' : 'Tambah Proyek'}</span>
+                <span>{editingProjectId ? t.projects.saveBtn : t.projects.addBtn}</span>
               </button>
             </form>
 
             <div className={`lg:col-span-7 ${cardCls} space-y-4`}>
-              <h2 className="text-lg font-bold">Daftar Proyek ({data.projects.length})</h2>
+              <h2 className="text-lg font-bold">
+                {t.projects.listTitle} ({data.projects.length})
+              </h2>
               <div className="space-y-3">
                 {data.projects.map((project) => {
                   const Icon = PROJECT_ICON_MAP[project.previewStyle.iconKey] || FolderGit2;
@@ -1148,7 +1169,7 @@ export default function AdminPage({
                         <button
                           type="button"
                           onClick={() => handleDeleteProject(project.id)}
-                          aria-label={`Hapus ${project.title}`}
+                          aria-label={`Delete ${project.title}`}
                           className="p-2 rounded-lg border border-slate-700/60 hover:border-rose-500 text-slate-300 hover:text-rose-400 cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1170,7 +1191,7 @@ export default function AdminPage({
             <form onSubmit={handleSubmitEdu} className={`lg:col-span-5 ${cardCls} space-y-4`}>
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold">
-                  {editingEduId ? 'Edit Pendidikan' : 'Tambah Pendidikan Baru'}
+                  {editingEduId ? t.education.editTitle : t.education.addTitle}
                 </h2>
                 {editingEduId && (
                   <button
@@ -1178,13 +1199,13 @@ export default function AdminPage({
                     onClick={resetEduForm}
                     className="text-xs text-slate-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" /> Batal
+                    <X className="w-3.5 h-3.5" /> {t.cancelBtn}
                   </button>
                 )}
               </div>
 
               <div>
-                <label className={labelCls}>Jenjang Pendidikan</label>
+                <label className={labelCls}>{t.education.level}</label>
                 <select
                   className={inputCls}
                   value={eduLevel}
@@ -1192,7 +1213,7 @@ export default function AdminPage({
                 >
                   {EDUCATION_LEVELS.map((level) => (
                     <option key={level} value={level}>
-                      {level}
+                      {levelLabels[level]}
                     </option>
                   ))}
                 </select>
@@ -1200,20 +1221,20 @@ export default function AdminPage({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className={labelCls}>Periode / Tahun</label>
+                  <label className={labelCls}>{t.education.period}</label>
                   <input
                     type="text"
-                    placeholder="Contoh: 2012 — 2018"
+                    placeholder={t.education.periodPlaceholder}
                     className={inputCls}
                     value={eduPeriod}
                     onChange={(e) => setEduPeriod(e.target.value)}
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Status</label>
+                  <label className={labelCls}>{t.education.status}</label>
                   <input
                     type="text"
-                    placeholder="Lulus / Mahasiswa Aktif"
+                    placeholder={t.education.statusPlaceholder}
                     className={inputCls}
                     value={eduStatus}
                     onChange={(e) => setEduStatus(e.target.value)}
@@ -1222,10 +1243,10 @@ export default function AdminPage({
               </div>
 
               <div>
-                <label className={labelCls}>Nama Sekolah / Perguruan Tinggi</label>
+                <label className={labelCls}>{t.education.institution}</label>
                 <input
                   type="text"
-                  placeholder="Contoh: SDN 1 Banda Aceh / Politeknik Aceh"
+                  placeholder={t.education.institutionPlaceholder}
                   className={inputCls}
                   value={eduInstitution}
                   onChange={(e) => setEduInstitution(e.target.value)}
@@ -1234,17 +1255,17 @@ export default function AdminPage({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className={labelCls}>Jurusan / Keterangan (Opsional)</label>
+                  <label className={labelCls}>{t.education.degree}</label>
                   <input
                     type="text"
-                    placeholder="Prodi TI / IPA / Sekolah Dasar"
+                    placeholder={t.education.degreePlaceholder}
                     className={inputCls}
                     value={eduDegree}
                     onChange={(e) => setEduDegree(e.target.value)}
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Lokasi</label>
+                  <label className={labelCls}>{t.education.location}</label>
                   <input
                     type="text"
                     placeholder="Banda Aceh, Indonesia"
@@ -1256,10 +1277,10 @@ export default function AdminPage({
               </div>
 
               <div>
-                <label className={labelCls}>Deskripsi</label>
+                <label className={labelCls}>{t.education.description}</label>
                 <textarea
                   rows={3}
-                  placeholder="Ceritakan fokus belajar, kegiatan, atau prestasi..."
+                  placeholder={t.education.descPlaceholder}
                   className={inputCls}
                   value={eduDesc}
                   onChange={(e) => setEduDesc(e.target.value)}
@@ -1267,10 +1288,10 @@ export default function AdminPage({
               </div>
 
               <div>
-                <label className={labelCls}>Mata Pelajaran / Kuliah (Opsional, pisahkan koma)</label>
+                <label className={labelCls}>{t.education.courses}</label>
                 <input
                   type="text"
-                  placeholder="Matematika, Pemrograman Web, Basis Data"
+                  placeholder={t.education.coursesPlaceholder}
                   className={inputCls}
                   value={eduCoursesInput}
                   onChange={(e) => setEduCoursesInput(e.target.value)}
@@ -1282,18 +1303,16 @@ export default function AdminPage({
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white text-sm font-semibold cursor-pointer"
               >
                 {editingEduId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                <span>{editingEduId ? 'Simpan Perubahan' : 'Tambah Pendidikan'}</span>
+                <span>{editingEduId ? t.education.saveBtn : t.education.addBtn}</span>
               </button>
             </form>
 
             <div className={`lg:col-span-7 ${cardCls} space-y-4`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-bold">
-                  Riwayat Pendidikan ({data.education.length})
+                  {t.education.listTitle} ({data.education.length})
                 </h2>
-                <span className="text-xs text-slate-400">
-                  Gunakan panah atas/bawah untuk mengatur urutan tampilan
-                </span>
+                <span className="text-xs text-slate-400">{t.education.orderHint}</span>
               </div>
               <div className="space-y-3">
                 {data.education.map((edu, index) => (
@@ -1306,7 +1325,7 @@ export default function AdminPage({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2 mb-1">
                         <span className="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-400 border border-purple-500/25">
-                          {edu.level || 'Perguruan Tinggi'}
+                          {levelLabels[edu.level || 'Perguruan Tinggi']}
                         </span>
                         <span className="text-xs font-mono text-blue-400">
                           {edu.period} · {edu.status}
@@ -1326,8 +1345,8 @@ export default function AdminPage({
                         type="button"
                         onClick={() => handleMoveEdu(index, -1)}
                         disabled={index === 0}
-                        title="Pindah ke atas"
-                        aria-label={`Pindah ${edu.institution} ke atas`}
+                        title={t.education.moveUpTitle}
+                        aria-label={`${t.education.moveUpTitle} ${edu.institution}`}
                         className="p-2 rounded-lg border border-slate-700/60 hover:border-blue-500 text-slate-300 hover:text-blue-400 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <ArrowUp className="w-4 h-4" />
@@ -1336,8 +1355,8 @@ export default function AdminPage({
                         type="button"
                         onClick={() => handleMoveEdu(index, 1)}
                         disabled={index === data.education.length - 1}
-                        title="Pindah ke bawah"
-                        aria-label={`Pindah ${edu.institution} ke bawah`}
+                        title={t.education.moveDownTitle}
+                        aria-label={`${t.education.moveDownTitle} ${edu.institution}`}
                         className="p-2 rounded-lg border border-slate-700/60 hover:border-blue-500 text-slate-300 hover:text-blue-400 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <ArrowDown className="w-4 h-4" />
@@ -1353,7 +1372,7 @@ export default function AdminPage({
                       <button
                         type="button"
                         onClick={() => handleDeleteEdu(edu.id)}
-                        aria-label={`Hapus ${edu.institution}`}
+                        aria-label={`Delete ${edu.institution}`}
                         className="p-2 rounded-lg border border-slate-700/60 hover:border-rose-500 text-slate-300 hover:text-rose-400 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
