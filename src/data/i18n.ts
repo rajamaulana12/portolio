@@ -578,7 +578,20 @@ export const UI_TEXT = {
         newPasswordLabel: 'Password Baru',
         confirmNewPasswordLabel: 'Konfirmasi Password Baru',
         changeCredentialsBtn: 'Perbarui Username & Password',
-        credentialsUpdatedTitle: 'Username & password berhasil diperbarui!'
+        credentialsUpdatedTitle: 'Username & password berhasil diperbarui!',
+        forgotCredsLink: 'Lupa Username / Password?',
+        backToLoginBtn: 'Kembali ke Login',
+        recoveryBadge: 'Pemulihan Akun Pemilik',
+        recoveryTitle: 'Reset / Buka Akses Admin',
+        recoveryEnvDesc:
+          'Username & password saat ini dikelola melalui pengaturan Secrets server (ADMIN_USERNAME & ADMIN_PASSWORD). Verifikasi akun Google pemilik untuk langsung membuka panel admin, lalu Anda dapat memperbarui password melalui menu Secrets.',
+        recoveryFileDesc:
+          'Buat username & password baru lalu verifikasi dengan akun Google pemilik untuk mereset akses halaman admin.',
+        recoveryEnvSubmitBtn: 'Verifikasi & Masuk via Google Pemilik',
+        recoveryFileSubmitBtn: 'Verifikasi Google & Simpan Password Baru',
+        recoverySuccessTitle: 'Akses admin berhasil dipulihkan!',
+        recoveryPasswordUpdatedSubtitle: 'Username & password baru telah disimpan.',
+        recoveryEnvSubtitle: 'Masuk melalui verifikasi akun Google pemilik.'
       },
       tabs: {
         profile: 'Profil & Foto',
@@ -989,7 +1002,20 @@ export const UI_TEXT = {
         newPasswordLabel: 'New Password',
         confirmNewPasswordLabel: 'Confirm New Password',
         changeCredentialsBtn: 'Update Username & Password',
-        credentialsUpdatedTitle: 'Username & password updated!'
+        credentialsUpdatedTitle: 'Username & password updated!',
+        forgotCredsLink: 'Forgot Username / Password?',
+        backToLoginBtn: 'Back to Login',
+        recoveryBadge: 'Owner Account Recovery',
+        recoveryTitle: 'Reset / Unlock Admin Access',
+        recoveryEnvDesc:
+          'Admin username & password are currently managed via server Secrets (ADMIN_USERNAME & ADMIN_PASSWORD). Verify your owner Google account to unlock the admin panel immediately, then update the password in Secrets if needed.',
+        recoveryFileDesc:
+          'Create a new username & password and verify your owner Google account to reset admin page access.',
+        recoveryEnvSubmitBtn: 'Verify & Unlock with Owner Google',
+        recoveryFileSubmitBtn: 'Verify Google & Save New Password',
+        recoverySuccessTitle: 'Admin access recovered!',
+        recoveryPasswordUpdatedSubtitle: 'New username & password have been saved.',
+        recoveryEnvSubtitle: 'Signed in via verified owner Google account.'
       },
       tabs: {
         profile: 'Profile & Photo',

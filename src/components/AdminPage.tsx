@@ -77,6 +77,10 @@ interface AdminPageProps {
     newPassword: string
   ) => Promise<{ ok: boolean; error?: string }>;
   onCredentialLogout: () => Promise<void>;
+  onRecoverWithGoogle: (
+    newUsername?: string,
+    newPassword?: string
+  ) => Promise<{ ok: boolean; resetSaved?: boolean; error?: string }>;
   hasCloudData: boolean;
   hasUnsyncedLocal: boolean;
   isSavingCloud: boolean;
@@ -112,6 +116,7 @@ export default function AdminPage({
   onCredentialLogin,
   onCredentialChange,
   onCredentialLogout,
+  onRecoverWithGoogle,
   hasCloudData,
   hasUnsyncedLocal,
   isSavingCloud,
@@ -157,6 +162,15 @@ export default function AdminPage({
   const [showChangePass, setShowChangePass] = useState(false);
   const [changeCredError, setChangeCredError] = useState('');
   const [isChangingCreds, setIsChangingCreds] = useState(false);
+
+  const [isRecoveryMode, setIsRecoveryMode] = useState(false);
+  const [recoverUsername, setRecoverUsername] = useState('');
+  const [recoverPassword, setRecoverPassword] = useState('');
+  const [recoverConfirmPassword, setRecoverConfirmPassword] = useState('');
+  const [showRecoverUser, setShowRecoverUser] = useState(false);
+  const [showRecoverPass, setShowRecoverPass] = useState(false);
+  const [recoverError, setRecoverError] = useState('');
+  const [isRecovering, setIsRecovering] = useState(false);
 
   useEffect(() => {
     if (adminCredentialUsername) {
@@ -953,83 +967,249 @@ export default function AdminPage({
         </main>
       ) : !adminCredentialAuthenticated ? (
         <main className="max-w-md mx-auto px-4 py-16">
-          <form onSubmit={handleLoginSubmit} className={`${cardCls} space-y-5 p-8`}>
-            <div className="text-center space-y-2">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600/20 to-purple-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center mx-auto mb-3">
-                <Lock className="w-7 h-7" />
+          {!isRecoveryMode ? (
+            <form onSubmit={handleLoginSubmit} className={`${cardCls} space-y-5 p-8`}>
+              <div className="text-center space-y-2">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600/20 to-purple-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center mx-auto mb-3">
+                  <Lock className="w-7 h-7" />
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-xs font-mono text-blue-400">
+                  {t.auth.badge}
+                </span>
+                <h2 className="text-2xl font-bold">{t.auth.loginTitle}</h2>
+                <p className={`text-sm leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                  {t.auth.loginSubtitle}
+                </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-xs font-mono text-blue-400">
-                {t.auth.badge}
-              </span>
-              <h2 className="text-2xl font-bold">{t.auth.loginTitle}</h2>
-              <p className={`text-sm leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                {t.auth.loginSubtitle}
-              </p>
-            </div>
 
-            {loginError && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-medium">
-                {loginError}
-              </div>
-            )}
-
-            <div>
-              <label className={labelCls}>{t.auth.usernameLabel}</label>
-              <div className="relative">
-                <input
-                  type={showLoginUser ? 'text' : 'password'}
-                  autoComplete="username"
-                  placeholder={t.auth.usernamePlaceholder}
-                  className={`${inputCls} pr-10`}
-                  value={loginUsername}
-                  onChange={(e) => setLoginUsername(e.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowLoginUser(!showLoginUser)}
-                  aria-label={showLoginUser ? t.auth.hidePassAria : t.auth.showPassAria}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
-                >
-                  {showLoginUser ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className={labelCls}>{t.auth.passwordLabel}</label>
-              <div className="relative">
-                <input
-                  type={showLoginPass ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  placeholder={t.auth.passwordPlaceholder}
-                  className={`${inputCls} pr-10`}
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowLoginPass(!showLoginPass)}
-                  aria-label={showLoginPass ? t.auth.hidePassAria : t.auth.showPassAria}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
-                >
-                  {showLoginPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isSubmittingCreds}
-              className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 disabled:opacity-60 text-white text-sm font-semibold shadow-lg shadow-blue-600/25 cursor-pointer"
-            >
-              {isSubmittingCreds ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Lock className="w-4 h-4" />
+              {loginError && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-medium">
+                  {loginError}
+                </div>
               )}
-              <span>{t.auth.loginSubmitBtn}</span>
-            </button>
-          </form>
+
+              <div>
+                <label className={labelCls}>{t.auth.usernameLabel}</label>
+                <div className="relative">
+                  <input
+                    type={showLoginUser ? 'text' : 'password'}
+                    autoComplete="username"
+                    placeholder={t.auth.usernamePlaceholder}
+                    className={`${inputCls} pr-10`}
+                    value={loginUsername}
+                    onChange={(e) => setLoginUsername(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginUser(!showLoginUser)}
+                    aria-label={showLoginUser ? t.auth.hidePassAria : t.auth.showPassAria}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                  >
+                    {showLoginUser ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className={labelCls}>{t.auth.passwordLabel}</label>
+                <div className="relative">
+                  <input
+                    type={showLoginPass ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    placeholder={t.auth.passwordPlaceholder}
+                    className={`${inputCls} pr-10`}
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPass(!showLoginPass)}
+                    aria-label={showLoginPass ? t.auth.hidePassAria : t.auth.showPassAria}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                  >
+                    {showLoginPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isSubmittingCreds}
+                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 disabled:opacity-60 text-white text-sm font-semibold shadow-lg shadow-blue-600/25 cursor-pointer"
+              >
+                {isSubmittingCreds ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Lock className="w-4 h-4" />
+                )}
+                <span>{t.auth.loginSubmitBtn}</span>
+              </button>
+
+              <div className="text-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRecoverError('');
+                    setLoginError('');
+                    setIsRecoveryMode(true);
+                  }}
+                  className="text-xs font-medium text-blue-400 hover:text-blue-300 underline-offset-4 hover:underline cursor-pointer"
+                >
+                  {t.auth.forgotCredsLink}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setRecoverError('');
+                if (!adminManagedByEnv) {
+                  const trimmedUser = recoverUsername.trim();
+                  if (trimmedUser.length < 3 || !/^[a-zA-Z0-9._-]+$/.test(trimmedUser)) {
+                    setRecoverError(t.auth.setupUsernameErr);
+                    return;
+                  }
+                  if (recoverPassword.length < 6) {
+                    setRecoverError(t.auth.setupPasswordErr);
+                    return;
+                  }
+                  if (recoverPassword !== recoverConfirmPassword) {
+                    setRecoverError(t.auth.setupMismatchErr);
+                    return;
+                  }
+                }
+                setIsRecovering(true);
+                try {
+                  const res = await onRecoverWithGoogle(
+                    adminManagedByEnv ? undefined : recoverUsername.trim(),
+                    adminManagedByEnv ? undefined : recoverPassword
+                  );
+                  if (!res.ok) {
+                    setRecoverError(res.error || t.auth.loginFailedTitle);
+                  } else {
+                    setRecoverUsername('');
+                    setRecoverPassword('');
+                    setRecoverConfirmPassword('');
+                    setIsRecoveryMode(false);
+                  }
+                } finally {
+                  setIsRecovering(false);
+                }
+              }}
+              className={`${cardCls} space-y-5 p-8`}
+            >
+              <div className="text-center space-y-2">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500/20 to-blue-600/20 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto mb-3">
+                  <KeyRound className="w-7 h-7" />
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-xs font-mono text-amber-400">
+                  {t.auth.recoveryBadge}
+                </span>
+                <h2 className="text-2xl font-bold">{t.auth.recoveryTitle}</h2>
+                <p className={`text-sm leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                  {adminManagedByEnv ? t.auth.recoveryEnvDesc : t.auth.recoveryFileDesc}
+                </p>
+              </div>
+
+              {recoverError && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-medium">
+                  {recoverError}
+                </div>
+              )}
+
+              {!adminManagedByEnv && (
+                <>
+                  <div>
+                    <label className={labelCls}>{t.auth.newUsernameLabel}</label>
+                    <div className="relative">
+                      <input
+                        type={showRecoverUser ? 'text' : 'password'}
+                        autoComplete="username"
+                        placeholder={t.auth.usernamePlaceholder}
+                        className={`${inputCls} pr-10`}
+                        value={recoverUsername}
+                        onChange={(e) => setRecoverUsername(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowRecoverUser(!showRecoverUser)}
+                        aria-label={showRecoverUser ? t.auth.hidePassAria : t.auth.showPassAria}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                      >
+                        {showRecoverUser ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelCls}>{t.auth.newPasswordLabel}</label>
+                    <div className="relative">
+                      <input
+                        type={showRecoverPass ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        placeholder={t.auth.passwordPlaceholder}
+                        className={`${inputCls} pr-10`}
+                        value={recoverPassword}
+                        onChange={(e) => setRecoverPassword(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowRecoverPass(!showRecoverPass)}
+                        aria-label={showRecoverPass ? t.auth.hidePassAria : t.auth.showPassAria}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                      >
+                        {showRecoverPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelCls}>{t.auth.confirmNewPasswordLabel}</label>
+                    <input
+                      type={showRecoverPass ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      placeholder={t.auth.confirmPasswordPlaceholder}
+                      className={inputCls}
+                      value={recoverConfirmPassword}
+                      onChange={(e) => setRecoverConfirmPassword(e.target.value)}
+                    />
+                  </div>
+                </>
+              )}
+
+              <button
+                type="submit"
+                disabled={isRecovering}
+                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 disabled:opacity-60 text-white text-sm font-semibold shadow-lg shadow-blue-600/25 cursor-pointer"
+              >
+                {isRecovering ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Cloud className="w-4 h-4" />
+                )}
+                <span>
+                  {adminManagedByEnv ? t.auth.recoveryEnvSubmitBtn : t.auth.recoveryFileSubmitBtn}
+                </span>
+              </button>
+
+              <div className="text-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRecoverError('');
+                    setIsRecoveryMode(false);
+                  }}
+                  className={`inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer ${
+                    isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>{t.auth.backToLoginBtn}</span>
+                </button>
+              </div>
+            </form>
+          )}
         </main>
       ) : !authUser ? (
         <main className="max-w-lg mx-auto px-4 py-20">

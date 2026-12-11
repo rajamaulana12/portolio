@@ -3,6 +3,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth as getFirebaseAdminAuth } from 'firebase-admin/auth';
 
 interface StoredAdminRecord {
   username: string;
@@ -32,6 +34,16 @@ const SESSION_SECRET = process.env.ADMIN_SESSION_SECRET || crypto.randomBytes(32
 
 const revokedTokens = new Map<string, number>();
 const loginAttempts = new Map<string, RateLimitEntry>();
+
+const OWNER_ADMIN_EMAIL = 'maulanaraja143@gmail.com';
+const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+const firebaseConfigRaw = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf8')) as {
+  projectId?: string;
+};
+const firebaseAdminApp = getApps().length
+  ? getApp()
+  : initializeApp({ projectId: firebaseConfigRaw.projectId });
+const firebaseAdminAuth = getFirebaseAdminAuth(firebaseAdminApp);
 
 function isEnvConfigured(): boolean {
   const user = (process.env.ADMIN_USERNAME || '').trim();
@@ -427,6 +439,107 @@ async function startServer() {
 
     const token = signSessionToken(nextUsername);
     res.json({ token, username: nextUsername, managedByEnv: false });
+  });
+
+  app.post('/api/admin/recover-with-google', async (req: Request, res: Response) => {
+    const clientKey = getClientKey(req);
+    const rateCheck = checkRateLimit(clientKey);
+    if (!rateCheck.allowed) {
+      res.status(429).json({
+        error: `Too many attempts. Try again in ${rateCheck.retryAfterSec}s.`
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      idToken?: unknown;
+      newUsername?: unknown;
+      newPassword?: unknown;
+    };
+
+    const idToken = typeof body.idToken === 'string' ? body.idToken.trim() : '';
+    if (!idToken || idToken.length > 8192) {
+      res.status(400).json({ error: 'Valid Google verification token is required.' });
+      return;
+    }
+
+    let decodedEmail = '';
+    let emailVerified = false;
+    try {
+      const decoded = await firebaseAdminAuth.verifyIdToken(idToken);
+      decodedEmail = typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '';
+      emailVerified = decoded.email_verified === true;
+    } catch {
+      recordFailedAttempt(clientKey);
+      res.status(401).json({ error: 'Google verification token is invalid or expired.' });
+      return;
+    }
+
+    if (!emailVerified || decodedEmail !== OWNER_ADMIN_EMAIL.toLowerCase()) {
+      recordFailedAttempt(clientKey);
+      res.status(403).json({
+        error: 'Only the verified owner Google account can recover admin access.'
+      });
+      return;
+    }
+
+    const managedByEnv = isEnvConfigured();
+    if (managedByEnv) {
+      clearFailedAttempts(clientKey);
+      const envUser = (process.env.ADMIN_USERNAME || '').trim();
+      const token = signSessionToken(envUser);
+      res.json({
+        token,
+        username: envUser,
+        managedByEnv: true,
+        resetSaved: false
+      });
+      return;
+    }
+
+    const nextUsername = validateUsername(body.newUsername);
+    const nextPassword = validatePassword(body.newPassword);
+    if (!nextUsername) {
+      res.status(400).json({
+        error: 'Username must be 3-50 characters (letters, numbers, dot, underscore, hyphen).'
+      });
+      return;
+    }
+    if (!nextPassword) {
+      res.status(400).json({ error: 'New password must be at least 6 characters.' });
+      return;
+    }
+
+    const existingRecord = readClaimedRecord();
+    const newSalt = crypto.randomBytes(16).toString('hex');
+    const nowIso = new Date().toISOString();
+    const updatedRecord: StoredAdminRecord = {
+      username: nextUsername,
+      salt: newSalt,
+      passwordHash: hashPassword(nextPassword, newSalt),
+      createdAt: existingRecord?.createdAt || nowIso,
+      updatedAt: nowIso
+    };
+
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(CREDENTIALS_FILE, JSON.stringify(updatedRecord, null, 2), {
+        encoding: 'utf8',
+        mode: 0o600
+      });
+    } catch {
+      res.status(500).json({ error: 'Failed to save new admin credentials.' });
+      return;
+    }
+
+    clearFailedAttempts(clientKey);
+    const token = signSessionToken(nextUsername);
+    res.json({
+      token,
+      username: nextUsername,
+      managedByEnv: false,
+      resetSaved: true
+    });
   });
 
   app.post('/api/admin/logout', (req: Request, res: Response) => {

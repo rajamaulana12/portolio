@@ -913,6 +913,57 @@ export default function App() {
     }
   };
 
+  const handleRecoverWithGoogle = async (
+    newUsername?: string,
+    newPassword?: string
+  ): Promise<{ ok: boolean; resetSaved?: boolean; error?: string }> => {
+    try {
+      const user = await signInAdminWithGoogle();
+      setAuthUser(user);
+      const allowed = await checkIsAuthorizedAdmin(user);
+      setIsAuthorized(allowed);
+      if (!allowed) {
+        return { ok: false, error: t.admin.auth.unauthorizedDesc };
+      }
+
+      const idToken = await user.getIdToken(true);
+      const res = await fetch('/api/admin/recover-with-google', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          idToken,
+          newUsername,
+          newPassword
+        })
+      });
+      const payload = (await res.json()) as {
+        token?: string;
+        username?: string;
+        managedByEnv?: boolean;
+        resetSaved?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !payload.token) {
+        return { ok: false, error: payload.error || t.admin.auth.loginFailedTitle };
+      }
+
+      setAdminSessionToken(payload.token);
+      setAdminNeedsSetup(false);
+      setAdminCredentialAuthenticated(true);
+      setAdminCredentialUsername(payload.username || null);
+      setAdminManagedByEnv(Boolean(payload.managedByEnv));
+      triggerToast(
+        t.admin.auth.recoverySuccessTitle,
+        payload.resetSaved
+          ? t.admin.auth.recoveryPasswordUpdatedSubtitle
+          : t.admin.auth.recoveryEnvSubtitle
+      );
+      return { ok: true, resetSaved: Boolean(payload.resetSaved) };
+    } catch {
+      return { ok: false, error: t.toast.authErrorSubtitle };
+    }
+  };
+
   const handleSignInAdmin = async () => {
     try {
       const user = await signInAdminWithGoogle();
@@ -1229,6 +1280,7 @@ export default function App() {
           onCredentialLogin={handleCredentialLogin}
           onCredentialChange={handleCredentialChange}
           onCredentialLogout={handleCredentialLogout}
+          onRecoverWithGoogle={handleRecoverWithGoogle}
           hasCloudData={cloudStatus.hasCloudData}
           hasUnsyncedLocal={hasUnsyncedLocal}
           isSavingCloud={isSavingCloud}
