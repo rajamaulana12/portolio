@@ -20,10 +20,13 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where
 } from 'firebase/firestore';
@@ -111,6 +114,16 @@ export interface CertificateItem {
   description: string;
   imageSrc: string | null;
   sortOrder: number;
+}
+
+export interface ContactMessageItem {
+  id: string;
+  senderName: string;
+  senderEmail: string;
+  subject: string;
+  message: string;
+  isRead: boolean;
+  createdAtMs: number;
 }
 
 export interface ProfileData {
@@ -1097,5 +1110,121 @@ export async function deleteCertificateFromCloud(certId: string): Promise<void> 
     handleFirestoreError(error, OperationType.DELETE, docPath);
   }
 }
+
+// ============================================================================
+// CONTACT MESSAGES INBOX (PUBLIC CREATE -> ADMIN-ONLY READ/UPDATE/DELETE)
+// ============================================================================
+
+const CONTACT_MESSAGES_COLLECTION = 'contact_messages';
+
+export async function submitContactMessageToCloud(input: {
+  senderName: string;
+  senderEmail: string;
+  subject: string;
+  message: string;
+}): Promise<void> {
+  const randomPart = Math.random().toString(36).slice(2, 8);
+  const safeId = sanitizeId(`msg-${Date.now()}-${randomPart}`, 'msg', 0);
+
+  const payload = {
+    id: safeId,
+    senderName: truncateStr(input.senderName, 120, ''),
+    senderEmail: truncateStr(input.senderEmail, 160, ''),
+    subject: truncateStr(input.subject, 200, ''),
+    message: truncateStr(input.message, 3000, ''),
+    isRead: false,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  };
+
+  if (
+    !payload.senderName ||
+    payload.senderEmail.length < 3 ||
+    !payload.subject ||
+    !payload.message
+  ) {
+    throw new Error('Contact message fields are invalid or empty.');
+  }
+
+  const docPath = `${CONTACT_MESSAGES_COLLECTION}/${safeId}`;
+  try {
+    await setDoc(doc(db, CONTACT_MESSAGES_COLLECTION, safeId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, docPath);
+  }
+}
+
+export function subscribeToContactMessages(
+  onData: (messages: ContactMessageItem[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const q = query(
+    collection(db, CONTACT_MESSAGES_COLLECTION),
+    orderBy('createdAt', 'desc'),
+    limit(100)
+  );
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: ContactMessageItem[] = snapshot.docs.map((docSnap) => {
+        const raw = docSnap.data() as Record<string, unknown>;
+        let createdAtMs = Date.now();
+        if (raw.createdAt instanceof Timestamp) {
+          createdAtMs = raw.createdAt.toMillis();
+        } else if (
+          raw.createdAt &&
+          typeof (raw.createdAt as { toMillis?: () => number }).toMillis === 'function'
+        ) {
+          createdAtMs = (raw.createdAt as { toMillis: () => number }).toMillis();
+        }
+        return {
+          id: typeof raw.id === 'string' ? raw.id : docSnap.id,
+          senderName: typeof raw.senderName === 'string' ? raw.senderName : '',
+          senderEmail: typeof raw.senderEmail === 'string' ? raw.senderEmail : '',
+          subject: typeof raw.subject === 'string' ? raw.subject : '',
+          message: typeof raw.message === 'string' ? raw.message : '',
+          isRead: raw.isRead === true,
+          createdAtMs
+        };
+      });
+      onData(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, CONTACT_MESSAGES_COLLECTION);
+      } catch (wrapped) {
+        onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export async function markContactMessageReadInCloud(
+  messageId: string,
+  isRead: boolean
+): Promise<void> {
+  const safeId = sanitizeId(messageId, 'msg', 0);
+  const docPath = `${CONTACT_MESSAGES_COLLECTION}/${safeId}`;
+  try {
+    await updateDoc(doc(db, CONTACT_MESSAGES_COLLECTION, safeId), {
+      isRead,
+      updatedAt: serverTimestamp()
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, docPath);
+  }
+}
+
+export async function deleteContactMessageFromCloud(messageId: string): Promise<void> {
+  const safeId = sanitizeId(messageId, 'msg', 0);
+  const docPath = `${CONTACT_MESSAGES_COLLECTION}/${safeId}`;
+  try {
+    await deleteDoc(doc(db, CONTACT_MESSAGES_COLLECTION, safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, docPath);
+  }
+}
+
 
 

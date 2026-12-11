@@ -191,6 +191,26 @@ service cloud.firestore {
         && isNonEmptyString(data.updatedBy, 128);
     }
 
+    function isValidContactMessage(data, messageId) {
+      return data.keys().hasAll([
+          'id', 'senderName', 'senderEmail', 'subject', 'message',
+          'isRead', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'senderName', 'senderEmail', 'subject', 'message',
+          'isRead', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == messageId
+        && isNonEmptyString(data.senderName, 120)
+        && data.senderEmail is string && data.senderEmail.size() >= 3 && data.senderEmail.size() <= 160
+        && isNonEmptyString(data.subject, 200)
+        && isNonEmptyString(data.message, 3000)
+        && data.isRead is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // =========================================================================
     // 4. COLLECTION RULES
     // =========================================================================
@@ -280,6 +300,25 @@ service cloud.firestore {
           'sortOrder', 'isPublished', 'updatedAt', 'updatedBy'
         ]);
       allow delete: if isSignedIn() && isValidId(certId) && isAdmin();
+    }
+
+    // Contact messages inbox (visitors may create bounded messages; only admin can read/update/delete)
+    match /contact_messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isValidId(messageId)
+        && isValidContactMessage(incoming(), messageId)
+        && incoming().isRead == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(messageId)
+        && isValidContactMessage(incoming(), messageId)
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(messageId) && isAdmin();
     }
 
     // Protected admin allowlist (strictly owner/admin get, no client writes)

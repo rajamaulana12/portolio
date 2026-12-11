@@ -35,6 +35,7 @@ import {
   CheckCircle2,
   User,
   Languages,
+  Loader2,
   ZoomIn
 } from 'lucide-react';
 import type { User as FirebaseUser } from 'firebase/auth';
@@ -50,17 +51,22 @@ import {
 } from './data/i18n';
 import {
   deleteCertificateFromCloud,
+  deleteContactMessageFromCloud,
   hasCustomLocalPortfolioData,
   loadPortfolioData,
+  markContactMessageReadInCloud,
   PROJECT_ICON_MAP,
   resetPortfolioInCloud,
   saveCertificateToCloud,
   savePortfolioToCloud,
   SKILL_ICON_MAP,
+  submitContactMessageToCloud,
   subscribeToCloudCertificates,
   subscribeToCloudPortfolio,
+  subscribeToContactMessages,
   type CertificateItem,
   type CloudSyncStatus,
+  type ContactMessageItem,
   type PortfolioData,
   type ProfileData,
   type ProjectItem
@@ -678,6 +684,8 @@ export default function App() {
     message: ''
   });
   const [formErrors, setFormErrors] = useState<FormErrors>({});
+  const [isSendingContact, setIsSendingContact] = useState(false);
+  const [contactMessages, setContactMessages] = useState<ContactMessageItem[]>([]);
   const [toastMessage, setToastMessage] = useState<ToastMessage | null>(null);
 
   const t = UI_TEXT[lang];
@@ -738,6 +746,23 @@ export default function App() {
     );
     return () => unsubscribe();
   }, []);
+
+  // Sinkronisasi Kotak Masuk Pesan Kontak (khusus Admin terautentikasi)
+  useEffect(() => {
+    if (!isAdminMode || !adminCredentialAuthenticated || !authUser || !isAuthorized) {
+      setContactMessages([]);
+      return;
+    }
+    const unsubscribe = subscribeToContactMessages(
+      (items) => {
+        setContactMessages(items);
+      },
+      (err) => {
+        console.error('Cloud contact messages sync error:', err);
+      }
+    );
+    return () => unsubscribe();
+  }, [isAdminMode, adminCredentialAuthenticated, authUser, isAuthorized]);
 
   // Pantau status login Google Auth untuk halaman Admin
   useEffect(() => {
@@ -1183,12 +1208,46 @@ export default function App() {
     triggerToast(t.toast.emailCopiedTitle, profile.email);
   };
 
-  // Validasi & Submit Form Kontak
-  const handleContactSubmit = (e: FormEvent<HTMLFormElement>) => {
+  // Kelola Status & Hapus Pesan Kontak di Admin
+  const handleToggleContactMessageRead = async (messageId: string, nextIsRead: boolean) => {
+    if (!authUser || !isAuthorized) {
+      triggerToast(t.toast.savedTempTitle, t.toast.savedTempSubtitle);
+      return;
+    }
+    try {
+      await markContactMessageReadInCloud(messageId, nextIsRead);
+      triggerToast(
+        nextIsRead ? t.admin.inbox.markedReadToast : t.admin.inbox.markedUnreadToast,
+        ''
+      );
+    } catch {
+      triggerToast(t.toast.savedTempTitle, t.toast.savedTempSubtitle);
+    }
+  };
+
+  const handleDeleteContactMessage = async (messageId: string) => {
+    if (!authUser || !isAuthorized) {
+      triggerToast(t.toast.savedTempTitle, t.toast.savedTempSubtitle);
+      return;
+    }
+    try {
+      await deleteContactMessageFromCloud(messageId);
+      triggerToast(t.admin.inbox.deletedToast, '');
+    } catch {
+      triggerToast(t.toast.savedTempTitle, t.toast.savedTempSubtitle);
+    }
+  };
+
+  // Validasi & Submit Form Kontak ke Firestore Cloud
+  const handleContactSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isSendingContact) return;
     const errors: FormErrors = {};
     if (!contactForm.name.trim()) errors.name = t.contact.formNameErr;
-    if (!contactForm.email.trim() || !contactForm.email.includes('@')) {
+    if (
+      !contactForm.email.trim() ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactForm.email.trim())
+    ) {
       errors.email = t.contact.formEmailErr;
     }
     if (!contactForm.subject.trim()) errors.subject = t.contact.formSubjectErr;
@@ -1197,8 +1256,21 @@ export default function App() {
     setFormErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
-    triggerToast(t.toast.contactSentTitle, t.toast.contactSentSubtitle(contactForm.name));
-    setContactForm({ name: '', email: '', subject: '', message: '' });
+    setIsSendingContact(true);
+    try {
+      await submitContactMessageToCloud({
+        senderName: contactForm.name.trim(),
+        senderEmail: contactForm.email.trim(),
+        subject: contactForm.subject.trim(),
+        message: contactForm.message.trim()
+      });
+      triggerToast(t.toast.contactSentTitle, t.toast.contactSentSubtitle(contactForm.name.trim()));
+      setContactForm({ name: '', email: '', subject: '', message: '' });
+    } catch {
+      triggerToast(t.toast.contactFailTitle, t.toast.contactFailSubtitle);
+    } finally {
+      setIsSendingContact(false);
+    }
   };
 
   // Filter Proyek & Sertifikat
@@ -1268,6 +1340,7 @@ export default function App() {
         <AdminPage
           data={portfolioData}
           certificates={certificates}
+          contactMessages={contactMessages}
           isDark={isDark}
           lang={lang}
           authUser={authUser}
@@ -1294,6 +1367,8 @@ export default function App() {
           onSave={handleSavePortfolioData}
           onSaveCertificate={handleSaveCertificate}
           onDeleteCertificate={handleDeleteCertificate}
+          onToggleMessageRead={handleToggleContactMessageRead}
+          onDeleteMessage={handleDeleteContactMessage}
           onResetDefault={handleResetDefaultData}
           onExitAdmin={exitAdminPage}
           onToast={triggerToast}
@@ -2340,6 +2415,7 @@ export default function App() {
                           <input
                             id="name"
                             type="text"
+                            maxLength={120}
                             placeholder={t.contact.formNamePlaceholder}
                             value={contactForm.name}
                             onChange={(e) =>
@@ -2366,6 +2442,7 @@ export default function App() {
                           <input
                             id="email"
                             type="email"
+                            maxLength={160}
                             placeholder={t.contact.formEmailPlaceholder}
                             value={contactForm.email}
                             onChange={(e) =>
@@ -2393,6 +2470,7 @@ export default function App() {
                         <input
                           id="subject"
                           type="text"
+                          maxLength={200}
                           placeholder={t.contact.formSubjectPlaceholder}
                           value={contactForm.subject}
                           onChange={(e) =>
@@ -2419,6 +2497,7 @@ export default function App() {
                         <textarea
                           id="message"
                           rows={4}
+                          maxLength={3000}
                           placeholder={t.contact.formMessagePlaceholder}
                           value={contactForm.message}
                           onChange={(e) =>
@@ -2437,9 +2516,14 @@ export default function App() {
 
                       <button
                         type="submit"
-                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold text-sm shadow-lg shadow-blue-600/25 transition-all active:scale-[0.98] cursor-pointer"
+                        disabled={isSendingContact}
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 disabled:opacity-60 text-white font-semibold text-sm shadow-lg shadow-blue-600/25 transition-all active:scale-[0.98] cursor-pointer"
                       >
-                        <Send className="w-4 h-4" />
+                        {isSendingContact ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Send className="w-4 h-4" />
+                        )}
                         <span>{t.contact.submitBtn}</span>
                       </button>
                     </form>

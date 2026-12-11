@@ -15,11 +15,14 @@ import {
   FolderGit2,
   GraduationCap,
   Image as ImageIcon,
+  Inbox,
   KeyRound,
   Languages,
   Loader2,
   Lock,
   LogOut,
+  Mail,
+  MailOpen,
   Pencil,
   Plus,
   RotateCcw,
@@ -46,6 +49,7 @@ import {
   SKILL_COLOR_PRESETS,
   SKILL_ICON_MAP,
   type CertificateItem,
+  type ContactMessageItem,
   type EducationItem,
   type EducationLevel,
   type PortfolioData,
@@ -59,6 +63,7 @@ import {
 interface AdminPageProps {
   data: PortfolioData;
   certificates: CertificateItem[];
+  contactMessages: ContactMessageItem[];
   isDark: boolean;
   lang: Language;
   authUser: FirebaseUser | null;
@@ -92,16 +97,19 @@ interface AdminPageProps {
   onSave: (nextData: PortfolioData, message?: string) => void | Promise<void>;
   onSaveCertificate: (cert: CertificateItem, isEdit: boolean) => Promise<void>;
   onDeleteCertificate: (certId: string) => Promise<void>;
+  onToggleMessageRead: (messageId: string, nextIsRead: boolean) => Promise<void>;
+  onDeleteMessage: (messageId: string) => Promise<void>;
   onResetDefault: () => void | Promise<void>;
   onExitAdmin: () => void;
   onToast: (title: string, subtitle: string) => void;
 }
 
-type AdminTab = 'profile' | 'skills' | 'projects' | 'education' | 'certificates';
+type AdminTab = 'profile' | 'skills' | 'projects' | 'education' | 'certificates' | 'inbox';
 
 export default function AdminPage({
   data,
   certificates,
+  contactMessages,
   isDark,
   lang,
   authUser,
@@ -128,6 +136,8 @@ export default function AdminPage({
   onSave,
   onSaveCertificate,
   onDeleteCertificate,
+  onToggleMessageRead,
+  onDeleteMessage,
   onResetDefault,
   onExitAdmin,
   onToast
@@ -136,6 +146,7 @@ export default function AdminPage({
   const levelLabels = EDUCATION_LEVEL_LABELS[lang];
   const [activeTab, setActiveTab] = useState<AdminTab>('profile');
   const [confirmReset, setConfirmReset] = useState(false);
+  const unreadMessagesCount = contactMessages.filter((msg) => !msg.isRead).length;
 
   // ==========================================================================
   // STATE LOGIN USERNAME & PASSWORD + PENGATURAN KEAMANAN
@@ -1315,6 +1326,14 @@ export default function AdminPage({
               id: 'certificates' as const,
               label: `${t.tabs.certificates} (${certificates.length})`,
               icon: Award
+            },
+            {
+              id: 'inbox' as const,
+              label:
+                unreadMessagesCount > 0
+                  ? `${t.tabs.inbox} (${unreadMessagesCount} / ${contactMessages.length})`
+                  : `${t.tabs.inbox} (${contactMessages.length})`,
+              icon: Inbox
             }
           ].map((tab) => {
             const TabIcon = tab.icon;
@@ -2597,6 +2616,157 @@ export default function AdminPage({
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {/* ==================================================================
+            TAB 6: PESAN MASUK (INBOX KONTAK)
+        ================================================================== */}
+        {activeTab === 'inbox' && (
+          <div className={`${cardCls} space-y-5`}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold flex items-center gap-2">
+                  <Inbox className="w-5 h-5 text-blue-400" />
+                  <span>
+                    {t.inbox.title} ({contactMessages.length})
+                  </span>
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">{t.inbox.subtitle}</p>
+              </div>
+              {unreadMessagesCount > 0 && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/15 border border-blue-500/30 text-xs font-semibold text-blue-400 self-start sm:self-auto">
+                  {unreadMessagesCount} {t.inbox.unreadCountLabel}
+                </span>
+              )}
+            </div>
+
+            {contactMessages.length === 0 ? (
+              <div
+                className={`p-10 rounded-xl border border-dashed text-center space-y-2 ${
+                  isDark ? 'border-slate-800 text-slate-400' : 'border-slate-300 text-slate-600'
+                }`}
+              >
+                <Inbox className="w-9 h-9 text-blue-400 mx-auto opacity-80" />
+                <p className="text-sm">{t.inbox.emptyList}</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {contactMessages.map((msg) => {
+                  const formattedDate = new Intl.DateTimeFormat(
+                    lang === 'id' ? 'id-ID' : 'en-US',
+                    {
+                      dateStyle: 'medium',
+                      timeStyle: 'short'
+                    }
+                  ).format(new Date(msg.createdAtMs));
+                  const mailtoHref = `mailto:${encodeURIComponent(
+                    msg.senderEmail
+                  )}?subject=${encodeURIComponent(`Re: ${msg.subject}`)}`;
+
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`p-4 sm:p-5 rounded-xl border transition-colors space-y-3 ${
+                        !msg.isRead
+                          ? isDark
+                            ? 'bg-blue-950/25 border-blue-500/40'
+                            : 'bg-blue-50/80 border-blue-200'
+                          : isDark
+                          ? 'bg-slate-900/70 border-slate-800'
+                          : 'bg-slate-50 border-slate-200'
+                      }`}
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                                !msg.isRead
+                                  ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
+                                  : isDark
+                                  ? 'bg-slate-800 text-slate-400 border border-slate-700'
+                                  : 'bg-slate-200 text-slate-600 border border-slate-300'
+                              }`}
+                            >
+                              {msg.isRead ? t.inbox.statusRead : t.inbox.statusUnread}
+                            </span>
+                            <span className="font-bold text-sm sm:text-base truncate">
+                              {msg.senderName}
+                            </span>
+                            <span className="text-xs font-mono text-blue-400 truncate">
+                              {msg.senderEmail}
+                            </span>
+                          </div>
+                          <div className="text-xs font-semibold text-slate-300 dark:text-slate-200">
+                            <span className={isDark ? 'text-slate-200' : 'text-slate-800'}>
+                              {msg.subject}
+                            </span>
+                          </div>
+                        </div>
+
+                        <span className="text-[11px] font-mono text-slate-400 shrink-0">
+                          {formattedDate}
+                        </span>
+                      </div>
+
+                      <p
+                        className={`text-sm leading-relaxed whitespace-pre-wrap break-words rounded-lg p-3 border ${
+                          isDark
+                            ? 'bg-slate-950/60 border-slate-800/80 text-slate-200'
+                            : 'bg-white border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {msg.message}
+                      </p>
+
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                        <a
+                          href={mailtoHref}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
+                            isDark
+                              ? 'border-blue-500/30 bg-blue-500/10 text-blue-300 hover:bg-blue-500/20'
+                              : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
+                          }`}
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                          <span>{t.inbox.replyEmailBtn}</span>
+                        </a>
+
+                        <button
+                          type="button"
+                          onClick={() => onToggleMessageRead(msg.id, !msg.isRead)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                            isDark
+                              ? 'border-slate-700 text-slate-300 hover:border-blue-500 hover:text-blue-400'
+                              : 'border-slate-300 text-slate-700 hover:border-blue-500 hover:text-blue-600'
+                          }`}
+                        >
+                          {msg.isRead ? (
+                            <Mail className="w-3.5 h-3.5" />
+                          ) : (
+                            <MailOpen className="w-3.5 h-3.5" />
+                          )}
+                          <span>
+                            {msg.isRead ? t.inbox.markUnreadBtn : t.inbox.markReadBtn}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onDeleteMessage(msg.id)}
+                          aria-label={`${t.inbox.deleteBtn} ${msg.subject}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700/60 hover:border-rose-500 text-rose-400 text-xs font-semibold cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>{t.inbox.deleteBtn}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
         </main>

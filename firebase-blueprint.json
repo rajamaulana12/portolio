@@ -331,6 +331,69 @@
         "updatedAt",
         "updatedBy"
       ]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Message submitted by a portfolio visitor through the public contact form.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Message document ID."
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Name entered by the visitor."
+        },
+        "senderEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Contact email entered by the visitor."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Message subject."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000,
+          "description": "Body text of the visitor message."
+        },
+        "isRead": {
+          "type": "boolean",
+          "description": "Whether the admin has marked this message as read."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the message was submitted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest read-status update."
+        }
+      },
+      "required": [
+        "id",
+        "senderName",
+        "senderEmail",
+        "subject",
+        "message",
+        "isRead",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -345,6 +408,10 @@
     "/certificates/{certId}": {
       "schema": { "$ref": "#/entities/Certificate" },
       "description": "Stores individual portfolio certificates with compressed image previews."
+    },
+    "/contact_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Stores visitor contact form submissions readable and manageable only by the admin."
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminUser" },

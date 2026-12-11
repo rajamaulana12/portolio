@@ -498,7 +498,9 @@ export const UI_TEXT = {
       cvDownloadedTitle: 'CV berhasil diunduh!',
       contactSentTitle: 'Pesan berhasil dikirim!',
       contactSentSubtitle: (name: string) =>
-        `Terima kasih ${name}, saya akan segera membalas pesan Anda.`,
+        `Terima kasih ${name}, pesan Anda telah masuk ke kotak masuk admin.`,
+      contactFailTitle: 'Gagal mengirim pesan',
+      contactFailSubtitle: 'Periksa koneksi internet Anda lalu coba kirim ulang.',
       savedDefault: 'Tersimpan ke Cloud!',
       savedSubtitle: 'Perubahan otomatis tampil di HP & semua perangkat.',
       savedTempTitle: 'Gagal menyimpan ke Cloud',
@@ -599,7 +601,8 @@ export const UI_TEXT = {
         skills: 'Keahlian',
         projects: 'Proyek',
         education: 'Pendidikan',
-        certificates: 'Sertifikat'
+        certificates: 'Sertifikat',
+        inbox: 'Pesan Masuk'
       },
       profile: {
         photoTitle: 'Foto Profil Hero',
@@ -747,6 +750,22 @@ export const UI_TEXT = {
         certUpdated: 'Sertifikat berhasil diperbarui!',
         certDeleted: 'Sertifikat berhasil dihapus dari Cloud.',
         certImageReady: 'Gambar sertifikat siap disimpan.'
+      },
+      inbox: {
+        title: 'Kotak Masuk Pesan Pengunjung',
+        subtitle:
+          'Semua pesan yang dikirim melalui formulir kontak di website otomatis tersimpan aman di sini.',
+        unreadCountLabel: 'belum dibaca',
+        emptyList: 'Belum ada pesan masuk dari formulir kontak website.',
+        statusUnread: 'Baru',
+        statusRead: 'Sudah dibaca',
+        markReadBtn: 'Tandai Dibaca',
+        markUnreadBtn: 'Tandai Belum Dibaca',
+        replyEmailBtn: 'Balas via Email',
+        deleteBtn: 'Hapus',
+        markedReadToast: 'Pesan ditandai sudah dibaca.',
+        markedUnreadToast: 'Pesan ditandai belum dibaca.',
+        deletedToast: 'Pesan berhasil dihapus.'
       }
     }
   },
@@ -923,7 +942,9 @@ export const UI_TEXT = {
       cvDownloadedTitle: 'CV downloaded successfully!',
       contactSentTitle: 'Message sent!',
       contactSentSubtitle: (name: string) =>
-        `Thank you ${name}, I will get back to you soon.`,
+        `Thank you ${name}, your message has been delivered to the admin inbox.`,
+      contactFailTitle: 'Failed to send message',
+      contactFailSubtitle: 'Please check your internet connection and try again.',
       savedDefault: 'Saved to Cloud!',
       savedSubtitle: 'Updates now sync automatically to mobile and all devices.',
       savedTempTitle: 'Failed to save to Cloud',
@@ -1024,7 +1045,8 @@ export const UI_TEXT = {
         skills: 'Skills',
         projects: 'Projects',
         education: 'Education',
-        certificates: 'Certificates'
+        certificates: 'Certificates',
+        inbox: 'Inbox'
       },
       profile: {
         photoTitle: 'Hero Profile Photo',
@@ -1172,6 +1194,22 @@ export const UI_TEXT = {
         certUpdated: 'Certificate updated!',
         certDeleted: 'Certificate deleted from Cloud.',
         certImageReady: 'Certificate image ready to save.'
+      },
+      inbox: {
+        title: 'Visitor Contact Inbox',
+        subtitle:
+          'All messages sent through the portfolio contact form are securely stored here for you to review.',
+        unreadCountLabel: 'unread',
+        emptyList: 'No incoming messages from the contact form yet.',
+        statusUnread: 'New',
+        statusRead: 'Read',
+        markReadBtn: 'Mark as Read',
+        markUnreadBtn: 'Mark Unread',
+        replyEmailBtn: 'Reply by Email',
+        deleteBtn: 'Delete',
+        markedReadToast: 'Message marked as read.',
+        markedUnreadToast: 'Message marked as unread.',
+        deletedToast: 'Message deleted.'
       }
     }
   }
