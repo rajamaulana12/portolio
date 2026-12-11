@@ -648,8 +648,6 @@ export default function App() {
   const [adminSessionChecked, setAdminSessionChecked] = useState(false);
   const [adminNeedsSetup, setAdminNeedsSetup] = useState(false);
   const [adminCredentialAuthenticated, setAdminCredentialAuthenticated] = useState(false);
-  const [adminCredentialUsername, setAdminCredentialUsername] = useState<string | null>(null);
-  const [adminManagedByEnv, setAdminManagedByEnv] = useState(false);
 
   // State Tema (Default: Dark Mode)
   const [isDark, setIsDark] = useState(true);
@@ -801,8 +799,6 @@ export default function App() {
         if (cancelled) return;
         setAdminNeedsSetup(Boolean(payload.needsSetup));
         setAdminCredentialAuthenticated(Boolean(payload.authenticated));
-        setAdminCredentialUsername(payload.username ?? null);
-        setAdminManagedByEnv(Boolean(payload.managedByEnv));
       } catch {
         if (cancelled) return;
         setAdminNeedsSetup(false);
@@ -846,8 +842,6 @@ export default function App() {
       setAdminSessionToken(payload.token);
       setAdminNeedsSetup(false);
       setAdminCredentialAuthenticated(true);
-      setAdminCredentialUsername(payload.username || username);
-      setAdminManagedByEnv(Boolean(payload.managedByEnv));
       return { ok: true };
     } catch {
       return { ok: false, error: t.admin.auth.loginFailedTitle };
@@ -880,43 +874,6 @@ export default function App() {
       setAdminSessionToken(payload.token);
       setAdminNeedsSetup(false);
       setAdminCredentialAuthenticated(true);
-      setAdminCredentialUsername(payload.username || username);
-      setAdminManagedByEnv(Boolean(payload.managedByEnv));
-      return { ok: true };
-    } catch {
-      return { ok: false, error: t.admin.auth.loginFailedTitle };
-    }
-  };
-
-  const handleCredentialChange = async (
-    currentPassword: string,
-    newUsername: string,
-    newPassword: string
-  ): Promise<{ ok: boolean; error?: string }> => {
-    if (!adminSessionToken) {
-      return { ok: false, error: t.admin.auth.loginFailedTitle };
-    }
-    try {
-      const res = await fetch('/api/admin/change-credentials', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminSessionToken}`
-        },
-        body: JSON.stringify({ currentPassword, newUsername, newPassword })
-      });
-      const payload = (await res.json()) as {
-        token?: string;
-        username?: string;
-        managedByEnv?: boolean;
-        error?: string;
-      };
-      if (!res.ok || !payload.token) {
-        return { ok: false, error: payload.error };
-      }
-      setAdminSessionToken(payload.token);
-      setAdminCredentialUsername(payload.username || newUsername);
-      setAdminManagedByEnv(Boolean(payload.managedByEnv));
       return { ok: true };
     } catch {
       return { ok: false, error: t.admin.auth.loginFailedTitle };
@@ -936,58 +893,6 @@ export default function App() {
     } finally {
       setAdminSessionToken(null);
       setAdminCredentialAuthenticated(false);
-      setAdminCredentialUsername(null);
-    }
-  };
-
-  const handleRecoverWithGoogle = async (
-    newUsername?: string,
-    newPassword?: string
-  ): Promise<{ ok: boolean; resetSaved?: boolean; error?: string }> => {
-    try {
-      const user = await signInAdminWithGoogle();
-      setAuthUser(user);
-      const allowed = await checkIsAuthorizedAdmin(user);
-      setIsAuthorized(allowed);
-      if (!allowed) {
-        return { ok: false, error: t.admin.auth.unauthorizedDesc };
-      }
-
-      const idToken = await user.getIdToken(true);
-      const res = await fetch('/api/admin/recover-with-google', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          idToken,
-          newUsername,
-          newPassword
-        })
-      });
-      const payload = (await res.json()) as {
-        token?: string;
-        username?: string;
-        managedByEnv?: boolean;
-        resetSaved?: boolean;
-        error?: string;
-      };
-      if (!res.ok || !payload.token) {
-        return { ok: false, error: payload.error || t.admin.auth.loginFailedTitle };
-      }
-
-      setAdminSessionToken(payload.token);
-      setAdminNeedsSetup(false);
-      setAdminCredentialAuthenticated(true);
-      setAdminCredentialUsername(payload.username || null);
-      setAdminManagedByEnv(Boolean(payload.managedByEnv));
-      triggerToast(
-        t.admin.auth.recoverySuccessTitle,
-        payload.resetSaved
-          ? t.admin.auth.recoveryPasswordUpdatedSubtitle
-          : t.admin.auth.recoveryEnvSubtitle
-      );
-      return { ok: true, resetSaved: Boolean(payload.resetSaved) };
-    } catch {
-      return { ok: false, error: t.toast.authErrorSubtitle };
     }
   };
 
@@ -1349,13 +1254,9 @@ export default function App() {
           adminSessionChecked={adminSessionChecked}
           adminNeedsSetup={adminNeedsSetup}
           adminCredentialAuthenticated={adminCredentialAuthenticated}
-          adminCredentialUsername={adminCredentialUsername}
-          adminManagedByEnv={adminManagedByEnv}
           onCredentialSetup={handleCredentialSetup}
           onCredentialLogin={handleCredentialLogin}
-          onCredentialChange={handleCredentialChange}
           onCredentialLogout={handleCredentialLogout}
-          onRecoverWithGoogle={handleRecoverWithGoogle}
           hasCloudData={cloudStatus.hasCloudData}
           hasUnsyncedLocal={hasUnsyncedLocal}
           isSavingCloud={isSavingCloud}
