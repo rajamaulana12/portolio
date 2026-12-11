@@ -591,7 +591,8 @@ export const UI_TEXT = {
         recoveryFileSubmitBtn: 'Verifikasi Google & Simpan Password Baru',
         recoverySuccessTitle: 'Akses admin berhasil dipulihkan!',
         recoveryPasswordUpdatedSubtitle: 'Username & password baru telah disimpan.',
-        recoveryEnvSubtitle: 'Masuk melalui verifikasi akun Google pemilik.'
+        recoveryEnvSubtitle: 'Masuk melalui verifikasi akun Google pemilik.',
+        resetViaGoogleBtn: 'Lupa password lama? Reset via Google'
       },
       tabs: {
         profile: 'Profil & Foto',
@@ -1015,7 +1016,8 @@ export const UI_TEXT = {
         recoveryFileSubmitBtn: 'Verify Google & Save New Password',
         recoverySuccessTitle: 'Admin access recovered!',
         recoveryPasswordUpdatedSubtitle: 'New username & password have been saved.',
-        recoveryEnvSubtitle: 'Signed in via verified owner Google account.'
+        recoveryEnvSubtitle: 'Signed in via verified owner Google account.',
+        resetViaGoogleBtn: 'Forgot current password? Reset via Google'
       },
       tabs: {
         profile: 'Profile & Photo',

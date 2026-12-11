@@ -883,6 +883,7 @@ export default function App() {
       const payload = (await res.json()) as {
         token?: string;
         username?: string;
+        managedByEnv?: boolean;
         error?: string;
       };
       if (!res.ok || !payload.token) {
@@ -890,6 +891,7 @@ export default function App() {
       }
       setAdminSessionToken(payload.token);
       setAdminCredentialUsername(payload.username || newUsername);
+      setAdminManagedByEnv(Boolean(payload.managedByEnv));
       return { ok: true };
     } catch {
       return { ok: false, error: t.admin.auth.loginFailedTitle };

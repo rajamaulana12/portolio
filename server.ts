@@ -231,9 +231,9 @@ async function startServer() {
   app.use(express.json({ limit: '64kb' }));
 
   app.get('/api/admin/auth-status', (req: Request, res: Response) => {
-    const managedByEnv = isEnvConfigured();
     const claimedRecord = readClaimedRecord();
-    const needsSetup = !managedByEnv && !claimedRecord;
+    const managedByEnv = !claimedRecord && isEnvConfigured();
+    const needsSetup = !claimedRecord && !isEnvConfigured();
     const session = verifySessionToken(extractBearerToken(req));
 
     res.json({
@@ -331,8 +331,27 @@ async function startServer() {
       return;
     }
 
-    const managedByEnv = isEnvConfigured();
-    if (managedByEnv) {
+    const record = readClaimedRecord();
+    if (record) {
+      const userMatches = timingSafeEqualStrings(
+        providedUser.toLowerCase(),
+        record.username.toLowerCase()
+      );
+      const passMatches = verifyScryptPassword(providedPass, record.salt, record.passwordHash);
+
+      if (!userMatches || !passMatches) {
+        recordFailedAttempt(clientKey);
+        res.status(401).json({ error: 'Invalid username or password.' });
+        return;
+      }
+
+      clearFailedAttempts(clientKey);
+      const token = signSessionToken(record.username);
+      res.json({ token, username: record.username, managedByEnv: false });
+      return;
+    }
+
+    if (isEnvConfigured()) {
       const envUser = (process.env.ADMIN_USERNAME || '').trim();
       const envPass = process.env.ADMIN_PASSWORD || '';
       const valid =
@@ -351,43 +370,26 @@ async function startServer() {
       return;
     }
 
-    const record = readClaimedRecord();
-    if (!record) {
-      res.status(400).json({
-        setupRequired: true,
-        error: 'Admin username and password have not been configured yet.'
-      });
-      return;
-    }
-
-    const userMatches = timingSafeEqualStrings(
-      providedUser.toLowerCase(),
-      record.username.toLowerCase()
-    );
-    const passMatches = verifyScryptPassword(providedPass, record.salt, record.passwordHash);
-
-    if (!userMatches || !passMatches) {
-      recordFailedAttempt(clientKey);
-      res.status(401).json({ error: 'Invalid username or password.' });
-      return;
-    }
-
-    clearFailedAttempts(clientKey);
-    const token = signSessionToken(record.username);
-    res.json({ token, username: record.username, managedByEnv: false });
+    res.status(400).json({
+      setupRequired: true,
+      error: 'Admin username and password have not been configured yet.'
+    });
   });
 
   app.post('/api/admin/change-credentials', requireAdminSession, (req: Request, res: Response) => {
-    if (isEnvConfigured()) {
-      res.status(403).json({
-        error: 'Admin credentials are managed via environment secrets.'
+    const clientKey = getClientKey(req);
+    const rateCheck = checkRateLimit(clientKey);
+    if (!rateCheck.allowed) {
+      res.status(429).json({
+        error: `Too many attempts. Try again in ${rateCheck.retryAfterSec}s.`
       });
       return;
     }
 
     const record = readClaimedRecord();
-    if (!record) {
-      res.status(400).json({ error: 'No claimed credentials found.' });
+    const envConfigured = isEnvConfigured();
+    if (!record && !envConfigured) {
+      res.status(400).json({ error: 'No active admin credentials found.' });
       return;
     }
 
@@ -399,7 +401,12 @@ async function startServer() {
 
     const currentPassword =
       typeof body.currentPassword === 'string' ? body.currentPassword : '';
-    if (!verifyScryptPassword(currentPassword, record.salt, record.passwordHash)) {
+    const passwordValid = record
+      ? verifyScryptPassword(currentPassword, record.salt, record.passwordHash)
+      : timingSafeEqualStrings(currentPassword, process.env.ADMIN_PASSWORD || '');
+
+    if (!passwordValid) {
+      recordFailedAttempt(clientKey);
       res.status(401).json({ error: 'Current password is incorrect.' });
       return;
     }
@@ -418,12 +425,13 @@ async function startServer() {
     }
 
     const newSalt = crypto.randomBytes(16).toString('hex');
+    const nowIso = new Date().toISOString();
     const updatedRecord: StoredAdminRecord = {
       username: nextUsername,
       salt: newSalt,
       passwordHash: hashPassword(nextPassword, newSalt),
-      createdAt: record.createdAt,
-      updatedAt: new Date().toISOString()
+      createdAt: record?.createdAt || nowIso,
+      updatedAt: nowIso
     };
 
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -432,6 +440,7 @@ async function startServer() {
       mode: 0o600
     });
 
+    clearFailedAttempts(clientKey);
     const oldSession = res.locals.adminSession as SessionPayload | undefined;
     if (oldSession) {
       revokedTokens.set(oldSession.jti, oldSession.exp);
@@ -483,8 +492,9 @@ async function startServer() {
       return;
     }
 
-    const managedByEnv = isEnvConfigured();
-    if (managedByEnv) {
+    const hasCustomCredentials =
+      body.newUsername !== undefined || body.newPassword !== undefined;
+    if (!hasCustomCredentials && !readClaimedRecord() && isEnvConfigured()) {
       clearFailedAttempts(clientKey);
       const envUser = (process.env.ADMIN_USERNAME || '').trim();
       const token = signSessionToken(envUser);
